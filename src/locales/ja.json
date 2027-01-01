@@ -491,6 +491,7 @@
   "Goes up by one on every run. Click to keep this one.": "実行するたびに1つ増えます。クリックするとこの値を保ちます。",
   "Goes down by one on every run. Click to keep this one.": "実行するたびに1つ減ります。クリックするとこの値を保ちます。",
   "Search in {0}": "{0} を検索",
+  "Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "画像、モデル、エンジンは {0} にありましたが、今そのフォルダーがありません。接続されていないドライブにある場合は、接続してもう一度お試しください。もう戻らない場合は、別のドライブで最初から始められます。",
   "Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "画像、モデル、エンジンは {0} にありますが、ドライブ {1} が接続されていません。接続してからもう一度お試しください。もう使えない場合は、別のドライブで最初から始められます。",
   "{0} options": {
     "other": "{0} 件の候補"
@@ -621,6 +622,7 @@
   "This model is split into several parts, a format FramesUI does not open. Look for a version in a single .safetensors file.": "このモデルは複数に分割されており、FramesUIでは開けません。1つの.safetensorsファイルになったものを探してください。",
   "This model's workflow does not open: {0}": "このモデルのワークフローを開けません：{0}",
   "This result has no saved workflow.": "この結果には保存されたワークフローがありません。",
+  "Putting one person in the place of another in a photo does not open in simple mode. Open it in nodes.": "写真の人物を別の人に入れ替えるワークフローはシンプルモードでは開けません。ノードで開いてください。",
   "This workflow builds its own text, so simple mode cannot change it. Open it in nodes.": "このワークフローは自分でテキストを組み立てるため、シンプルモードでは変更できません。ノードで開いてください。",
   "This workflow does not open in simple mode.": "このワークフローはシンプルモードでは開けません。",
   "This workflow does not open in simple mode. Open it in nodes.": "このワークフローはシンプルモードでは開けません。ノードで開いてください。",
@@ -2572,6 +2574,10 @@
   "{0} references off": {
     "other": "参照画像 {0} 枚は未使用"
   },
+  "Your files may be in another folder": "ファイルは別のフォルダーにあるかもしれません",
+  "Use this folder": "このフォルダーを使う",
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "画像、モデル、エンジンは {0} にありましたが、今そのフォルダーがありません。{1} に履歴のある FramesUI のフォルダーがあります。ドライブ文字が変わっただけの場合や、フォルダーを移動した場合は、これです。",
+  "If it is on a drive that is not connected, connect it and try again.": "接続されていないドライブにある場合は、接続してからもう一度お試しください。",
   "Paid videos of this film are on their way. Change it after they arrive.": "このフィルムの有料動画がまだ届いていません。届いてから変更してください。",
   "Shot {0} starts from your own photo or video: that picture goes along too.": "ショット {0} はあなた自身の写真または動画から始まります。その画像も一緒に送られます。",
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "有料動画をまだ依頼中です。今閉じると、届かないまま課金されることがあります。",

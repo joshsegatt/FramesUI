@@ -14,7 +14,7 @@ import { VIDEO_TEMPLATE } from './engine/video.mjs'
 import { CAMERA_DOWNLOAD, CAMERA_FILES } from './engine/camera.mjs'
 import { CINEMA_DOWNLOAD, CINEMA_FILES } from './engine/cinema.mjs'
 import { accountHost } from './engine/accounthost.mjs'
-import { checkSetup, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
+import { checkSetup, hasStarted, markStarted, engineForced, engineId, engineKind, engineLabel, ENGINES, enginePaths, engineVersion, gpuNames, install, installPlan, markSwitchFailed, NEED_GB, needsAside, preflight, rollbackEngine, switchBack } from './engine/install.mjs'
 import { appendLog, diagnosticText, readTail } from './engine/diagnostics.mjs'
 import { entryFromGraph, firstValue, graphInFile, graphOf, isVideoFile, keepParams, mayRecover, pngSize, readEntries, readSaved, recoverCut, saveEntries, writeWhole } from './engine/history.mjs'
 import { isPaid, parseCatalog } from './renderer/flow/graph.mjs'
@@ -387,6 +387,8 @@ const noteFailure = err => {
 let maintenance = false
 // O motor já ligou neste processo (a volta ao ComfyUI na troca só vale antes disso: switchBack).
 let started = false
+/** A troca de versão do motor não deu nesta abertura. */
+let postponed = false
 /** A pasta de dados fechada para as outras contas do PC, uma vez por abertura. @type {Promise<void> | undefined} */
 let closed
 
@@ -409,9 +411,11 @@ function boot() {
       if (plan === 'fresh') await closed
     }
     if (plan === 'held') log(`${ENGINE.name} ${ENGINE.tag} did not start on this computer; using the previous one.`)
-    else if (plan !== 'ready' && !RESERVE) {
+    else if (plan !== 'ready' && !RESERVE && !postponed) {
       send('frames:phase', plan === 'upgrade' ? 'updating' : 'installing')
       await awake(() => install({ home, log, step: (n, total, label, pace) => send('frames:install-step', { n, total, label, ...pace }) }))
+      // A troca que não deu (sem internet, sem espaço) fica para a próxima abertura do app, não para cada vez que o motor acorda.
+      postponed = installPlan(home) === 'upgrade'
     }
     // Motor atualizado: as extensões instaladas ganham de volta as bibliotecas no Python novo (sem isso perdem os nós).
     if (librariesStale(home)) {
@@ -444,7 +448,8 @@ function boot() {
       /** @type {unknown} */
       let failed = err
       // Motor recém-atualizado que não liga: volta para a versão anterior guardada e tenta de novo.
-      if (rollbackEngine(home)) {
+      // O que já ligou nesta abertura fica, mesmo que o disco cheio não tenha deixado anotar.
+      if (!started && rollbackEngine(home)) {
         log('The new engine version did not start; going back to the previous one.')
         try {
           engine = await startSafe()
@@ -453,7 +458,7 @@ function boot() {
           failed = again
         }
       }
-      if (failed && switchBack(home, started)) {
+      if (failed && switchBack(home, started || hasStarted(home))) {
         // A troca: o Frames Engine não ligou e o ComfyUI de antes está aqui. Esta versão fica marcada e o app abre de
         // novo no ComfyUI (o motor é escolhido uma vez por processo); a próxima versão do Frames Engine tenta outra vez.
         markSwitchFailed(home)
@@ -467,6 +472,11 @@ function boot() {
     }
     if (!engine) throw new Error(tr('The engine did not start.'))
     started = true
+    try {
+      markStarted(home)
+    } catch (err) {
+      log(`The engine start was not noted: ${err instanceof Error ? err.message : err}`) // o motor está ligado: fica para a próxima vez
+    }
     if (RESERVE) installAside()
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
     const card = simulatedCard(Math.round((device?.vram_total ?? 0) / 2 ** 30), process.env.FRAMES_VRAM_GB)
@@ -545,13 +555,20 @@ setInterval(() => {
 // Antes da primeira instalação: falta de espaço e placa sem suporte, antes de baixar os ~10 GB.
 // Só na instalação do zero: numa troca de versão do motor a antiga segue funcionando, e bloquear o app seria pior.
 action('frames:preflight', { name: 'setup.preflight', description: 'Check disk space and graphics card before the first engine install.', risk: 'read', input: obj() }, () => {
-  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver|drive|locked|folder finge o problema (as mensagens são as reais).
+  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver|drive|missing|moved|locked|folder finge o problema (as mensagens são as reais).
   const test = process.env.FRAMES_TEST_PREFLIGHT
-  if (test === 'drive' || test === 'locked' || test === 'folder') return folderProblems({ home: 'E:\\Frames', connected: test !== 'drive', lockedOut: test === 'locked' ? 'D:\\Frames' : '', removable: 'F:\\Frames' })
+  if (test === 'missing' || test === 'moved' || test === 'drive' || test === 'locked' || test === 'folder') return folderProblems({ home: 'E:\\Frames', connected: test !== 'drive', lockedOut: test === 'locked' ? 'D:\\Frames' : '', removable: 'F:\\Frames', missing: test === 'missing' || test === 'moved' ? 'E:\\Frames' : '', found: test === 'moved' ? 'G:\\Frames' : '' })
   if (test) return checkSetup({ freeBytes: test === 'disk' ? 12 * 2 ** 30 : 200 * 2 ** 30, drive: 'C:\\', gpus: test === 'gpu' ? ['Intel(R) UHD Graphics 770'] : ['NVIDIA GeForce RTX 4060'], driver: test === 'driver' ? '566.36' : '' })
-  if (installPlan(home) !== 'fresh') return []
+  // A pasta voltou (o disco foi ligado): o app já abriu sem ela, com o histórico e os ajustes vazios, então abre de novo.
+  if (place.isBack()) {
+    app.relaunch()
+    app.exit(0)
+    return new Promise(() => {})
+  }
   const problems = place.problems()
-  return problems.some(p => p.kind === 'drive') ? problems : [...problems, ...preflight(home)]
+  if (problems.some(p => p.kind === 'drive' || p.kind === 'moved')) return problems
+  if (installPlan(home) !== 'fresh') return []
+  return [...problems, ...preflight(home)]
 })
 
 // Os dois botões daquela tela: a pasta de outra conta é da pessoa (o Windows reinstalado), ou o disco dela não volta mais. A pasta é

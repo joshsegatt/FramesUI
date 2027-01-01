@@ -491,6 +491,7 @@
   "Goes up by one on every run. Click to keep this one.": "Sube uno en cada ejecución. Haz clic para mantener este.",
   "Goes down by one on every run. Click to keep this one.": "Baja uno en cada ejecución. Haz clic para mantener este.",
   "Search in {0}": "Buscar en {0}",
+  "Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Tus imágenes, modelos y motor estaban en {0}, y esa carpeta no está ahora. Si está en un disco que no está conectado, conéctalo y vuelve a intentarlo. Si ya no va a volver, FramesUI puede empezar de nuevo en otro disco.",
   "Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Tus imágenes, los modelos y el motor están en {0}, y la unidad {1} no está conectada. Conéctala e inténtalo de nuevo. Si ya no va a volver, FramesUI puede empezar de cero en otra unidad.",
   "{0} options": {
     "one": "{0} opción",
@@ -623,6 +624,7 @@
   "This model is split into several parts, a format FramesUI does not open. Look for a version in a single .safetensors file.": "Este modelo está dividido en varias partes, un formato que FramesUI no abre. Busca una versión en un solo archivo .safetensors.",
   "This model's workflow does not open: {0}": "El flujo de este modelo no se abre: {0}",
   "This result has no saved workflow.": "Este resultado no tiene el flujo guardado.",
+  "Putting one person in the place of another in a photo does not open in simple mode. Open it in nodes.": "Poner a una persona en lugar de otra en una foto no se abre en el modo simple. Ábrelo en los nodos.",
   "This workflow builds its own text, so simple mode cannot change it. Open it in nodes.": "Este flujo construye su propio texto, así que el modo simple no puede cambiarlo. Ábrelo en los nodos.",
   "This workflow does not open in simple mode.": "Este flujo no se abre en el modo simple.",
   "This workflow does not open in simple mode. Open it in nodes.": "Este flujo no se abre en el modo simple. Ábrelo en los nodos.",
@@ -2625,6 +2627,10 @@
     "one": "{0} referencia inactiva",
     "other": "{0} referencias inactivas"
   },
+  "Your files may be in another folder": "Puede que tus archivos estén en otra carpeta",
+  "Use this folder": "Usar esta carpeta",
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Tus imágenes, modelos y motor estaban en {0}, y esa carpeta no está ahora. Hay una carpeta de FramesUI con un historial en {1}: si el disco solo cambió de letra, o moviste la carpeta, es esta.",
+  "If it is on a drive that is not connected, connect it and try again.": "Si está en un disco que no está conectado, conéctalo e inténtalo de nuevo.",
   "Paid videos of this film are on their way. Change it after they arrive.": "Hay vídeos de pago de esta película en camino. Cámbiala cuando lleguen.",
   "Shot {0} starts from your own photo or video: that picture goes along too.": "La toma {0} empieza con tu propia foto o vídeo: esa imagen también se envía.",
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Aún se está pidiendo un vídeo de pago. Si cierras ahora, puede cobrarse sin que te llegue.",

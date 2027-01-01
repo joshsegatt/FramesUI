@@ -44,12 +44,12 @@ type Picture = { url: string; name: string }
 export const fill = (value: number, min: number, max: number) => ({ '--fill': `${((value - min) / (max - min)) * 100}%` }) as CSSProperties
 
 /** O que falta baixar: o botão com o tamanho ou, baixando, o andamento. */
-export function Get({ name, label, size, downloads, onError }: { name: string; label: string; size: number; downloads: Downloads; onError: OnError }) {
+export function Get({ name, label, size, downloads, onError, className = 'btn small' }: { name: string; label: string; size: number; downloads: Downloads; onError: OnError; className?: string }) {
   const now = downloads[name]
   return now ? (
     <Download label={tr('Downloading {0}', label)} text={downloadText(now)} pct={now.pct} waiting={halted(now)} onCancel={() => window.api.cancelDownload(name)} />
   ) : (
-    <button className="btn small" onClick={() => window.api.download(name, true).catch(err => onError(message(err)))}>
+    <button type="button" className={className} onClick={() => window.api.download(name, true).catch(err => onError(message(err)))}>
       <Icon size={15}>{icons.download}</Icon>
       {tr('Download {0}', gbs(size))}
     </button>

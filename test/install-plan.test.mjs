@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { activateStaged, ENGINE_TAG, enginePaths, ENGINES, engineVersion, fetchEngine, install, installPlan, rollbackEngine } from '../src/engine/install.mjs'
+import { activateStaged, ENGINE_TAG, enginePaths, ENGINES, engineVersion, fetchEngine, hasStarted, install, installPlan, markStarted, rollbackEngine } from '../src/engine/install.mjs'
 import { startEngine } from '../src/engine/run.mjs'
 
 // Estes casos usam as pastas do ComfyUI (engine, extensions). Sem a chave, o motor viria do disco de quem roda (fase 5);
@@ -192,6 +192,80 @@ test('git clone cortado: o que sobrou sai sozinho e o código novo só aparece i
     assert.equal(existsSync(path.join(engine, 'meu.txt')), true)
   } finally {
     Object.assign(ENGINES.comfy, { repo, commit })
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('Windows reinstalado: o motor cujo Python de base sumiu é instalado de novo, em vez de passar por pronto', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-base-'))
+  const engine = path.join(home, 'engine')
+  const cfg = path.join(engine, '.venv', 'pyvenv.cfg')
+  try {
+    engineAt(engine, ENGINE_TAG)
+    writeFileSync(cfg, `home = ${home}\nversion_info = 3.13.5\n`)
+    assert.equal(installPlan(home), 'ready')
+    writeFileSync(cfg, `home = ${path.join(home, 'uv', 'python')}\r\nversion_info = 3.13.5\r\n`)
+    assert.equal(installPlan(home), 'resume')
+    // A versão segurada também não serve sem ele: a nova é tentada de novo.
+    engineAt(engine, 'v0.40.0')
+    writeFileSync(`${engine}.failed-version`, ENGINE_TAG)
+    assert.equal(installPlan(home), 'upgrade')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('o motor que já ligou aqui não é trocado pelo de antes quando uma vez não liga', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-started-'))
+  const engine = path.join(home, 'engine')
+  try {
+    engineAt(engine, ENGINE_TAG)
+    engineAt(`${engine}.old`, 'v0.40.0')
+    markStarted(home)
+    assert.equal(rollbackEngine(home), false)
+    assert.deepEqual([engineVersion(engine), hasStarted(home)], [ENGINE_TAG, true])
+    // A marca é da versão: a próxima ainda não ligou.
+    writeFileSync(path.join(engine, '.frames-started'), `v0.40.0 ${os.hostname()}`)
+    assert.equal(hasStarted(home), false)
+    // E deste PC: a pasta de dados levada a outro não prova que o motor liga lá.
+    writeFileSync(path.join(engine, '.frames-started'), `${ENGINE_TAG} outro-pc`)
+    assert.equal(rollbackEngine(home), true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a versão nova já pronta, mas sem o Python de base (Windows reinstalado), não entra no lugar da que funciona', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-nopy-'))
+  const engine = path.join(home, 'engine')
+  try {
+    engineAt(`${engine}.old`, 'v0.40.0')
+    engineAt(`${engine}.next`, ENGINE_TAG)
+    writeFileSync(path.join(`${engine}.next`, '.venv', 'pyvenv.cfg'), `home = ${path.join(home, 'sumiu')}\n`)
+    installPlan(home) // termina a troca parada no meio
+    assert.equal(engineVersion(engine), 'v0.40.0')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('trocar de versão sem internet deixa o motor de antes, e tenta de novo na próxima abertura', async () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-offline-'))
+  const engine = path.join(home, 'engine')
+  const git = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'url.https://127.0.0.1:9/.insteadOf', GIT_CONFIG_VALUE_0: 'https://github.com/' } // o git de verdade, com o GitHub num endereço que não responde
+  Object.assign(process.env, git)
+  try {
+    engineAt(engine, 'v0.40.0')
+    /** @type {string[]} */
+    const lines = []
+    await install({ home, log: l => lines.push(l) })
+    assert.deepEqual([engineVersion(engine), installPlan(home), existsSync(`${engine}.next`)], ['v0.40.0', 'upgrade', false])
+    assert.match(lines.at(-1) ?? '', /staying on v0\.40\.0 for now/)
+    // Do zero não há para onde voltar: o erro chega à tela.
+    rmSync(engine, { recursive: true })
+    await assert.rejects(install({ home, log: () => {} }))
+  } finally {
+    for (const k of Object.keys(git)) delete process.env[k]
     rmSync(home, { recursive: true, force: true })
   }
 })

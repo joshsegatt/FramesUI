@@ -521,6 +521,7 @@
 }
 .desk-preview {
   display: grid;
+  grid-template-rows: minmax(0, 1fr); /* sem isto a linha cresce com o vídeo, e a caixa o corta */
   place-items: center;
   height: clamp(280px, calc(100vh - 440px), 860px);
   overflow: hidden;

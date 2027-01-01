@@ -767,7 +767,7 @@ export type RunEvent = { run: string } & ({ type: 'start' } | { type: 'translati
 export type Phase = 'load' | 'read' | 'see' | 'sample' | 'decode' | 'upscale' | 'video' | 'save'
 
 type Unsubscribe = () => void
-export type SetupProblem = 'drive' | 'disk' | 'locked' | 'folder' | 'driver' | 'gpu'
+export type SetupProblem = 'drive' | 'moved' | 'disk' | 'locked' | 'folder' | 'driver' | 'gpu'
 
 /** Um passo da instalação do motor. part: quanto dele já foi, medido (null: nada para medir agora); share: a instalação inteira; os dois de 0 a 1. */
 export interface InstallStep {

@@ -8,8 +8,9 @@ import { rebrand } from '../../engine/templates.mjs'
  * @typedef {{ kind: 'int' | 'float' | 'text' | 'bool' | 'combo' | 'color' | 'raw', accepts: string, default: unknown, min?: number, max?: number, step?: number,
  *   multiline?: boolean, options?: string[], control?: boolean, socketless?: boolean, upload?: 'image' | 'video' | 'audio' }} Widget
  * @typedef {{ type: string, names: string[], min: number }} Grow
- * @typedef {{ name: string, label?: string, optional: boolean, link?: string, widget?: Widget, dynamic?: Record<string, InputDef[]>, grow?: Grow, own?: boolean, computed?: boolean }} InputDef
- * own: lista cujas opções a pessoa escreve no próprio nó (`ownOptions`); computed: valor que o app calcula, sem campo na tela.
+ * @typedef {{ name: string, label?: string, optional: boolean, link?: string, widget?: Widget, dynamic?: Record<string, InputDef[]>, grow?: Grow, own?: boolean, computed?: boolean, rows?: boolean }} InputDef
+ * own: lista cujas opções a pessoa escreve no próprio nó (`ownOptions`); computed: valor que o app calcula, sem campo na tela;
+ * rows: quantas linhas de campos o nó tem, que o motor conta sozinho pelos campos (não vai no pedido).
  * @typedef {{ name: string, label?: string, type: string }} OutputDef
  * @typedef {{ type: string, title: string, category: string, description: string, outputNode: boolean, inputs: InputDef[], outputs: OutputDef[], virtual?: boolean, sub?: boolean, aliases?: string[], hidden?: boolean }} NodeDef
  * @typedef {Record<string, NodeDef>} Catalog
@@ -26,7 +27,9 @@ import { rebrand } from '../../engine/templates.mjs'
 // propósito: quem atualiza não perde a sequência dos nomes).
 const prefix = (/** @type {unknown} */ s) => String(s ?? '').replace(/ComfyUI/g, 'Frames')
 
-const typeOf = (/** @type {any} */ spec) => (Array.isArray(spec?.[0]) ? 'COMBO' : String(spec?.[0] ?? '*'))
+/** O tipo de uma entrada; a que repete o de outra ("igual ao que entra") diz quais aceita. */
+const typeOf = (/** @type {any} */ spec) =>
+  Array.isArray(spec?.[0]) ? 'COMBO' : String((spec?.[0] === 'COMFY_MATCHTYPE_V3' ? spec[1]?.template?.allowed_types : spec?.[0]) ?? '*')
 
 /**
  * Uma entrada do catálogo. Nomes aninhados seguem o motor: "formato.codec" dentro de um combo dinâmico,
@@ -59,7 +62,17 @@ function parseInput(name, optional, spec) {
     const tmpl = Object.values({ ...t.input?.required, ...t.input?.optional })[0]
     return { ...base, grow: { type: tmpl ? typeOf(tmpl) : '*', names: names.map((/** @type {string} */ n) => `${name}.${n}`), min: t.min ?? 1 } }
   }
-  if (type === 'COMFY_MATCHTYPE_V3') return { ...base, link: String(opts.template?.allowed_types ?? '*') }
+  if (type === 'COMFY_DYNAMICGROUP_V3') {
+    // Linhas com os mesmos campos ("loras.0.strength"): o número de linhas é um combo que revela os campos delas.
+    const [min, max] = [opts.min ?? 0, opts.max ?? 20]
+    const keys = Array.from({ length: max - min + 1 }, (_, i) => String(min + i))
+    const row = (/** @type {number} */ k) => parseInputs(opts.template ?? {}, undefined, `${name}.${k}.`)
+    const dynamic = Object.fromEntries(keys.map(n => [n, Array.from({ length: Number(n) }, (_, k) => row(k)).flat()]))
+    return { ...base, rows: true, widget: { kind: 'combo', accepts: 'COMBO', options: keys, default: keys[0], socketless: true }, dynamic }
+  }
+  // O que o visor de 3D do ComfyUI escreve (câmera, luz): vazio, o motor usa o padrão dele.
+  if (type === 'LOAD_3D' && name === 'viewport_state') return { ...base, widget: { kind: 'raw', accepts: type, default: {}, socketless: true } }
+  if (type === 'COMFY_MATCHTYPE_V3') return { ...base, link: typeOf(spec) }
   if (opts.forceInput) return { ...base, link: String(type) }
   // Limites do motor podem passar do inteiro seguro do JavaScript (seed até 2^64).
   const clamp = (/** @type {unknown} */ n) => (typeof n === 'number' ? Math.max(Math.min(n, Number.MAX_SAFE_INTEGER), -Number.MAX_SAFE_INTEGER) : undefined)
@@ -128,6 +141,12 @@ export const isPass = type => type === 'Reroute' || type === 'SetNode' || type =
 /** Nó de um serviço que cobra: manda o pedido e as imagens à empresa dele. @param {any} def a definição do motor */
 export const isPaid = def => !!def?.api_node || String(def?.python_module ?? '').startsWith('comfy_api_nodes')
 
+/** O tipo de uma saída que repete o do que entra: os que a entrada do mesmo grupo aceita. @param {any} input @param {unknown} group */
+const matched = (input, group) => {
+  const specs = Object.values({ ...input?.required, ...input?.optional })
+  return typeOf(specs.find(s => s[0] === 'COMFY_MATCHTYPE_V3' && s[1]?.template?.template_id === group))
+}
+
 /**
  * Converte o /object_info do motor no catálogo do editor.
  * @param {Record<string, any>} info
@@ -147,7 +166,10 @@ export function parseCatalog(info) {
       ...(def.deprecated || isPaid(def) ? { hidden: true } : {}),
       outputNode: !!def.output_node,
       inputs: parseInputs(def.input ?? {}, def.input_order),
-      outputs: (def.output ?? []).map((/** @type {unknown} */ t, /** @type {number} */ i) => ({ name: String(def.output_name?.[i] ?? t), type: Array.isArray(t) ? 'COMBO' : String(t) })),
+      outputs: (def.output ?? []).map((/** @type {unknown} */ t, /** @type {number} */ i) => ({
+        name: String(def.output_name?.[i] ?? t),
+        type: Array.isArray(t) ? 'COMBO' : t === 'COMFY_MATCHTYPE_V3' ? matched(def.input, def.output_matchtypes?.[i]) : String(t),
+      })),
     }
   }
   // O motor não diz que a lista deste é a que a pessoa escreve no nó: lá quem sabe é a tela.
@@ -211,10 +233,10 @@ export const defaultValues = def => Object.fromEntries(activeInputs(def.inputs, 
 export const inputType = i => i.link ?? (i.widget && !i.widget.socketless ? i.widget.accepts : undefined)
 
 /**
- * Dois tipos se ligam quando são iguais, quando um deles é "*" (qualquer), ou quando a entrada aceita uma lista "A,B".
+ * Dois tipos se ligam quando são iguais, quando um deles é "*" (qualquer), ou quando as listas "A,B" deles têm algum em comum.
  * @param {string} out @param {string} input
  */
-export const compatible = (out, input) => out === '*' || input === '*' || input.split(',').includes(out) || out.split(',').includes(input)
+export const compatible = (out, input) => out === '*' || input === '*' || out.split(',').some(t => input.split(',').includes(t))
 
 /**
  * O ponto de um nó novo em que uma ligação solta no vazio entra, ou null se nenhum serve: o do mesmo tipo antes do que aceita qualquer um.
@@ -234,7 +256,7 @@ export function portFor(def, type, side) {
 
 /**
  * O grafo que de fato roda: sem notas, com cada reroute, Set e Get trocado pelo que entra nele, cada nó pulado (modo 4) trocado
- * pela entrada do mesmo tipo de cada saída, e sem os nós silenciados (modo 2) nem os que precisam deles numa entrada
+ * pela entrada que corresponde a cada saída, e sem os nós silenciados (modo 2) nem os que precisam deles numa entrada
  * obrigatória (como o ComfyUI, que roda só as saídas que ainda fecham).
  * @param {FlowNode[]} nodes @param {FlowEdge[]} edges @param {Catalog} catalog
  * @returns {{ nodes: FlowNode[], edges: FlowEdge[] }}
@@ -265,19 +287,29 @@ export function runnable(nodes, edges, catalog) {
     return def ? activeInputs(def.inputs, n.values, new Set(es.filter(e => e.target === n.id).map(e => e.targetHandle.slice(2)))) : []
   }
   for (const b of nodes.filter(n => n.mode === 4 && !isVirtual(n.id))) {
-    const ins = es.filter(e => e.target === b.id)
-    const inputs = inputsOf(b)
-    const typeIn = (/** @type {FlowEdge} */ e) => {
-      const input = inputs.find(i => `i:${i.name}` === e.targetHandle)
-      return (input && inputType(input)) || b.io?.inputs[e.targetHandle.slice(2)]
+    const into = es.filter(e => e.target === b.id)
+    // Como no ComfyUI: a entrada na mesma posição da saída, se ela serve à saída e a quem recebe; depois, das ligadas, a do tipo exato de
+    // quem recebe e a primeira que serve. Assim o negativo não vira o positivo. Lá as portas só de ligação vêm antes dos campos.
+    const portsOf = (/** @type {FlowNode | undefined} */ n) => {
+      if (!n || !catalog[n.type]) return Object.entries(n?.io?.inputs ?? {})
+      const inputs = inputsOf(n)
+      return [...inputs.filter(i => i.link), ...inputs.filter(i => !i.link)].flatMap(i => /** @type {[string, string][]} */ (inputType(i) ? [[i.name, inputType(i)]] : []))
     }
+    const ports = portsOf(b)
     es = es.flatMap(e => {
       if (e.target === b.id) return []
       if (e.source !== b.id) return [e]
       const k = Number(e.sourceHandle.slice(1))
       const type = catalog[b.type]?.outputs[k]?.type ?? b.io?.outputs[k]
-      const src = type ? ins.find(i => typeIn(i) === type) : undefined
-      return src ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
+      const wired = (/** @type {string} */ name) => into.find(i => i.targetHandle === `i:${name}`)
+      const wants = portsOf(nodes.find(n => n.id === e.target)).find(p => `i:${p[0]}` === e.targetHandle)?.[1] ?? type
+      const first = (/** @type {(t: string) => boolean} */ fits) => ports.flatMap(p => (fits(p[1]) && wired(p[0])) || [])[0]
+      const src = !type ? undefined : ports[k] && compatible(ports[k][1], type) && compatible(ports[k][1], wants) ? wired(ports[k][0]) : (first(t => t === wants) ?? first(t => compatible(t, wants) && compatible(t, type)))
+      // Uma porta de qualquer tipo não muda o que chega por ela: a imagem que entra não serve ao texto de quem recebe.
+      const from = byId.get(src?.source ?? '')
+      const at = Number(src?.sourceHandle.slice(1))
+      const comes = (catalog[from?.type ?? '']?.outputs[at]?.type ?? from?.io?.outputs[at]) || '*'
+      return src && compatible(comes, wants ?? '*') ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
     })
   }
   const live = nodes.filter(n => n.mode !== 4 && !isVirtual(n.id))
@@ -317,6 +349,10 @@ export const takes = (type, value) => {
   return !!kinds && type.split(',').some(t => kinds.includes(t))
 }
 
+/** No pedido ao motor, lista quer dizer ligação: o valor que é uma lista vai embrulhado. @param {unknown} value */
+const wrap = value => (Array.isArray(value) ? { __value__: value } : value)
+const unwrap = (/** @type {any} */ value) => (Array.isArray(value?.__value__) ? value.__value__ : value)
+
 /**
  * Converte o grafo do editor no pedido que o motor executa. Só entram os nós que levam a um nó de saída;
  * nó solto e incompleto no canto do canvas não impede a execução. roots: nós que também contam como fim do caminho (rodar até um nó
@@ -354,10 +390,11 @@ export function toPrompt(graphNodes, graphEdges, catalog, roots = []) {
     // O valor escrito também conta como ligado: num campo que cresce, é ele que faz a porta existir.
     const connected = new Set([...edges.filter(e => e.target === id).map(e => e.targetHandle.slice(2)), ...Object.keys(node.values)])
     for (const input of activeInputs(def.inputs, node.values, connected)) {
+      if (input.rows) continue
       // Campo também aceita ligação: com ligação, o valor vem do outro nó.
       const edge = edges.find(e => e.target === id && e.targetHandle === `i:${input.name}`)
       if (edge) inputs[input.name] = [edge.source, Number(edge.sourceHandle.slice(1))]
-      else if (input.widget) inputs[input.name] = (input.computed ? undefined : node.values[input.name]) ?? input.widget.default
+      else if (input.widget) inputs[input.name] = wrap((input.computed ? undefined : node.values[input.name]) ?? input.widget.default)
       else if (input.link && takes(input.link, node.values[input.name])) inputs[input.name] = node.values[input.name]
       else if (!input.optional) errors[id] ??= tr('The input "{0}" is not connected.', input.name)
     }
@@ -408,7 +445,11 @@ export function fromPrompt(prompt, catalog) {
     const def = catalog[class_type]
     /** @type {Record<string, unknown>} */
     const values = def ? defaultValues(def) : {}
-    for (const [name, value] of Object.entries(inputs)) if (!Array.isArray(value)) values[name] = value
+    for (const [name, value] of Object.entries(inputs)) if (!Array.isArray(value)) values[name] = unwrap(value)
+    for (const { name, widget } of def?.inputs.filter(i => i.rows) ?? []) {
+      const rows = Object.keys(inputs).flatMap(k => (k.startsWith(`${name}.`) ? [Number(k.split('.')[1]) + 1] : []))
+      values[name] = String(Math.max(Number(widget?.default), ...rows))
+    }
     return { id, type: class_type, position: { x: 0, y: 0 }, values }
   })
   return { nodes: layout(nodes, edges, catalog), edges }
