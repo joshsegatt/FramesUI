@@ -62,6 +62,18 @@ const called = look => {
 const unnamed = (plan, text) =>
   plan.cast.reduce((t, c) => t.replace(new RegExp(`(?<![\\p{L}])${c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'gu'), called(c.look)), text).replace(/^./, l => l.toUpperCase())
 
+/**
+ * O texto sem os tiros: "misfires" e "fires her rifle" punham uma fogueira na cena toda. Seguido de "at", só é tiro com alguém do elenco
+ * antes: "lights fires at the camp" é fogo. @param {FilmPlan} plan @param {string} text
+ */
+function unarmed(plan, text) {
+  const who = new Set(['he', 'she', 'it', ...plan.cast.flatMap(c => c.name.toLowerCase().split(/\s+/))])
+  return text
+    .replace(/\b(?:mis|back|gun|cease|cross)fires?\b/gi, '')
+    .replace(/\b(?:fires|fires? (?:an?|the|his|her|its|their|one|two|three|several)(?: [\w-]+)?) (?:guns?|rifles?|pistols?|revolvers?|shotguns?|cannons?|shots?|arrows?|bullets?|missiles?|lasers?|weapons?)\b/gi, '')
+    .replace(/([\p{L}'-]+) fires (?=(?:at|back|into|towards?|wildly|again)\b)/giu, (all, name) => (who.has(name.toLowerCase()) ? '' : all))
+}
+
 /** O que cada momento da luta faz ouvir. */
 const HEARD = {
   clash: 'fast swooshes and a sharp hard clash that rings out',
@@ -71,12 +83,12 @@ const HEARD = {
 }
 /**
  * O que o lugar faz ouvir o tempo todo. A palavra começa onde a busca começa: solta, "window" punha vento, "remembers" punha fogo e
- * "driver" punha rio, e a arma que falha ("misfires") ou atira ("fires her rifle") punha uma fogueira. @type {[RegExp, string][]}
+ * "driver" punha rio. @type {[RegExp, string][]}
  */
 const AMBIENT = [
   [/\b(?:rain(?!bow)|downpour|(?:thunder)?storm(?!ing))/i, 'pouring rain'],
   [/thunder|lightning|\bstorm/i, 'distant rolling thunder'],
-  [/\b(?:fire(?!d\b|s\b)|(?!(?:mis|back|gun|cease|cross)fires?\b)\w+fires?\b|fires\b(?! (?:an?|one|two|three|the|his|her|their|its|at|back|into|toward|towards|wildly|again|arrows|shots|bullets)\b)|(?<=^|[^\w\s]\s*|\b(?:the|these|those|of|by|small|big|huge|two|three|many) )fires\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
+  [/\b(?:fire(?!d\b)|\w*fires?\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
   [/\b(?:(?:whirl)?wind(?:s|y|swept|blown|storms?)?\b|desert|dune|mountain|rooftop|cliff|snow|(?:sand|dust)storm)/i, 'gusts of wind'],
   [/\b(?:seas?|oceans?|beach(?:es|front|side)?|waves|(?:sea)?shores?(?:lines?)?|oceanfront)\b/i, 'waves breaking'],
   [/\b(?:river|waterfall|streams?\b(?! down))/i, 'running water'],
@@ -95,12 +107,12 @@ export function heardText(plan, shots) {
   const list = shots.map(i => plan.shots[i])
   const lookOf = (/** @type {import('./director.mjs').Shot} */ s) => plan.places.find(p => p.id === s.place)?.look ?? ''
   const places = [...new Set(list.map(lookOf))].filter(Boolean)
-  const heard = (/** @type {string} */ about) => AMBIENT.filter(([re]) => re.test(about)).map(([, t]) => t)
+  const heard = (/** @type {string} */ about) => AMBIENT.filter(([re]) => re.test(unarmed(plan, about))).map(([, t]) => t)
   // Num filme de lugares diferentes o fundo é de cada plano: junto, as ondas do penhasco soavam dentro do metrô. O texto do Anime é o aprovado de ouvido.
   const apart = plan.studio !== 'anime' && places.length > 1
-  const around = apart ? [] : heard([...places, plan.look, ...list.map(s => s.action)].join('. ')).slice(0, 4)
+  const around = apart ? [] : heard([...places, plan.look, ...list.map(s => s.action)].join(' ')).slice(0, 4)
   const behind = (/** @type {import('./director.mjs').Shot} */ s) => {
-    const near = apart ? heard(`${lookOf(s)}. ${s.action}`).slice(0, 2) : []
+    const near = apart ? heard(`${lookOf(s)} ${s.action}`).slice(0, 2) : []
     return near.length ? ` In the background: ${near.join(', ')}.` : ''
   }
   return [

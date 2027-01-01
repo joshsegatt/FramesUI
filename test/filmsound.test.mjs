@@ -45,8 +45,8 @@ test('o som do lugar vem da palavra inteira: janela não é vento, lembrar não 
 
 test('a arma que atira ou falha não é fogo: nada de fogueira no trecho inteiro', () => {
   const around = (/** @type {string} */ action) => heardText(film([{ action }], { look: 'anime', places: [{ id: 'p1', name: 'x', look: 'a quiet empty room' }] }), [0]).match(/All along: ([^.]+)/)?.[1] ?? ''
-  for (const action of ['The pistol misfires in her hand.', 'Her spell backfires.', 'A gun misfire stops him.', 'Kira fires her rifle.', 'Ro fires at the drone.', 'The gunfire stops.', 'They wait for a ceasefire.', 'She fires two shots.', 'Kira fires wildly.', 'Ro fires into the air.']) assert.equal(around(action), '', action)
-  for (const action of ['She lights two campfires.', 'Small fires burn around her.', 'The fire spreads.', 'A wildfire closes in.', 'Bushfires close in on the farm.', 'A hellfire rises from the pit.', 'Fires at the camp glow in the night.', 'Soldiers light the fires the scouts prepared.']) assert.equal(around(action), 'crackling fire', action)
+  for (const action of ['The pistol misfires in her hand.', 'Her spell backfires.', 'A gun misfire stops him.', 'Kira fires her rifle.', 'Ro fires at the drone.', 'The gunfire stops.', 'They wait for a ceasefire.', 'She fires two shots.', 'Kira fires wildly.', 'Ro fires into the air.', 'Kira aims, fires her rifle, and ducks.', 'They fire their rifles.', 'Ro fires a warning shot.']) assert.equal(around(action), '', action)
+  for (const action of ['She lights two campfires.', 'Small fires burn around her.', 'The fire spreads.', 'A wildfire closes in.', 'Bushfires close in on the farm.', 'A hellfire rises from the pit.', 'Fires at the camp glow in the night.', 'Soldiers light the fires the scouts prepared.', 'She lights fires at the camp.', 'There are fires at every entrance.', 'Small fires at the gate.', 'A fire near the guns.', 'Kira fires her rifle as the camp fire spreads.']) assert.equal(around(action), 'crackling fire', action)
 })
 
 test('um impacto por contato, do material do golpe; só o golpe maior é o grande', () => {
