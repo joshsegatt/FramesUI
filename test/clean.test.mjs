@@ -26,6 +26,11 @@ test('PNG: saem o pedido, o fluxo e os textos das extensões; ficam a imagem e a
   assert.equal(withoutRequest(copy), copy, 'sem nada a tirar, é o mesmo objeto: a cópia continua sendo um link')
 })
 
+test('PNG animado: o pedido e o fluxo, que o motor põe num bloco só dele depois da imagem, saem também', () => {
+  const made = Buffer.concat([sign, image[0], image[1], chunk('comf', Buffer.from(`prompt\0${request}`)), chunk('comf', Buffer.from(`workflow\0${flow}`)), image[2]])
+  assert.deepEqual(Buffer.from(withoutRequest(made)), Buffer.concat([sign, ...image]))
+})
+
 test('vídeo e som: o texto vira espaços e nada muda de lugar, nem o que só parece um pedido', () => {
   const noise = Buffer.from(Array.from({ length: 4000 }, (_, i) => (i * 37 + (i >> 3)) % 256))
   const other = '{"title":"meu filme"}'
