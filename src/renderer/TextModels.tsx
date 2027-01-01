@@ -69,7 +69,7 @@ export function useTextModels(setError: (text: string) => void) {
 export function GetModel({ name, label, models: { dl, stopped, download }, className = 'btn small', children }: { name: string; label: string; models: ReturnType<typeof useTextModels>; className?: string; children?: ReactNode }) {
   const going = name in dl
   return (
-      <span className="set-get">
+      <span className="set-get" data-get={name}>
         {going && <small role="status">{dl[name] ? downloadText(dl[name]!) : tr('Starting the download…')}</small>}
         {!going && stopped[name] && <small role="alert">{stopped[name]}</small>}
         {going ? (
