@@ -79,6 +79,10 @@ test('diagnóstico sem o que a pessoa pediu nem os caminhos dela; os da pasta de
     '2026-12-31T10:00:07.000Z C:\\Windows\\System32\\nvml.dll, C:\\Program Files\\NVIDIA\\smi.exe, C:\\Users\\Maria Silva\\AppData\\Local\\uv\\x.whl',
     '2026-12-31T10:00:08.000Z https://huggingface.co/a/b.safetensors 12/20 steps',
     '2026-12-31T10:00:09.000Z E:\\Frames Antigo\\Ana\\d.png',
+    "2026-12-31T10:00:10.000Z frames:batch-start: EPERM: operation not permitted, scandir 'D:\\Fotos da Ana d'água' again",
+    '2026-12-31T10:00:11.000Z frames:director-plan: This film will not be made: it shows my ex Ana naked',
+    '2026-12-31T10:00:12.000Z MCP: film_write error in 3 ms: This film will not be made: revenge on Ana',
+    '2026-12-31T10:00:13.000Z Carousel: no valid plan: slide 2 "Ana" is too long.',
   ]
   const out = redact(log.join('\n'), homedir, 'E:\\Frames').split('\n')
   assert.doesNotMatch(out.join('\n'), /Ana|noiva|bride|white|Clientes|servidor|Maria|Silva|Antigo/i)
@@ -90,6 +94,8 @@ test('diagnóstico sem o que a pessoa pediu nem os caminhos dela; os da pasta de
   assert.equal(out[6], log[6])
   assert.match(out[7], /C:\\Windows\\System32\\nvml\.dll, C:\\Program Files\\NVIDIA\\smi\.exe, ~\\AppData\\Local\\uv\\x\.whl$/)
   assert.equal(out[8], log[8])
+  assert.match(out[10], /scandir '<path>' again$/)
+  assert.match(out[11], /frames:director-plan: This film will not be made: …$/)
   // A pasta de dados dentro da pasta da pessoa fica, sem o nome dela.
   assert.equal(redact('erro em C:\\Users\\Maria Silva\\Frames\\data\\x.json', homedir, 'C:\\Users\\Maria Silva\\Frames'), 'erro em ~\\Frames\\data\\x.json')
 })

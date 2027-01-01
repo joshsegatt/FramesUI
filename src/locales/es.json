@@ -2624,5 +2624,9 @@
   "{0} references off": {
     "one": "{0} referencia inactiva",
     "other": "{0} referencias inactivas"
-  }
+  },
+  "Paid videos of this film are on their way. Change it after they arrive.": "Hay vídeos de pago de esta película en camino. Cámbiala cuando lleguen.",
+  "Shot {0} starts from your own photo or video: that picture goes along too.": "La toma {0} empieza con tu propia foto o vídeo: esa imagen también se envía.",
+  "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Aún se está pidiendo un vídeo de pago. Si cierras ahora, puede cobrarse sin que te llegue.",
+  "Sending the request: keep FramesUI open until it is accepted.": "Enviando el pedido: deja FramesUI abierto hasta que se acepte."
 }

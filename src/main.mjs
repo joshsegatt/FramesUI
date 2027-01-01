@@ -2153,7 +2153,7 @@ action('frames:upload-video', { name: 'video.upload', description: 'Send a video
 })
 
 // Modelos pagos e conta (src/engine/accounthost.mjs).
-const { cloud, filmShot, resumeVideos, imageComing } = accountHost({
+const { cloud, filmShot, resumeVideos, losing } = accountHost({
   outputDir,
   send,
   writeLog,
@@ -2459,10 +2459,11 @@ app.whenReady().then(async () => {
     webPreferences: { preload: path.join(dir, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !process.env.FRAMES_TEST_VISIBLE },
   })
   win.on('focus', () => win?.flashFrame(false))
-  // Imagem paga chega inteira na resposta: fechar no meio perde o que já foi cobrado. Vídeo aceito continua anotado e volta sozinho.
+  // Imagem paga chega inteira na resposta: fechar no meio perde o que já foi cobrado, e o vídeo ainda sendo pedido também. O aceito continua anotado e volta sozinho.
   win.on('close', ev => {
-    if (!win || !imageComing()) return
-    const stay = dialog.showMessageBoxSync(win, { type: 'warning', message: tr('Images you paid for are still being made. If you close now, they are lost.'), buttons: [tr('Keep open'), tr('Close anyway')], defaultId: 0, cancelId: 0, noLink: true }) === 0
+    const what = losing()
+    if (!win || !what) return
+    const stay = dialog.showMessageBoxSync(win, { type: 'warning', message: what === 'image' ? tr('Images you paid for are still being made. If you close now, they are lost.') : tr('A paid video is still being requested. If you close now, it may be charged without reaching you.'), buttons: [tr('Keep open'), tr('Close anyway')], defaultId: 0, cancelId: 0, noLink: true }) === 0
     if (stay) ev.preventDefault()
   })
   // O processo da janela caiu (memória de vídeo, driver): recarrega sozinha, um instante depois (dentro do próprio

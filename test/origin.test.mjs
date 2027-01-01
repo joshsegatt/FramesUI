@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { boxes } from '../src/engine/mp4.mjs'
-import { needsConsent, originOf, withOrigin } from '../src/engine/origin.mjs'
+import { fromPhoto, needsConsent, originOf, withOrigin } from '../src/engine/origin.mjs'
 import { crc32 } from '../src/engine/zip.mjs'
 
 const bytes = (/** @type {(string | number[])[]} */ ...parts) => Uint8Array.from(parts.flatMap(p => (typeof p === 'string' ? [...p].map(c => c.charCodeAt(0)) : p)))
@@ -77,6 +77,33 @@ test('marca de origem: a foto da pessoa não vira imagem de IA por ser recortada
   assert.equal(of({ tool: 'cutout', parent: 'r2.png' }), 'enhanced')
   assert.equal(of({ tool: 'cutout', parent: 'e2.png' }), 'composite')
   assert.equal(of(list['volta.png']), 'generated')
+})
+
+test('o quadro e o GIF de um vídeo da pessoa não são de IA; de um vídeo gerado, são', () => {
+  /** @type {Record<string, { tool?: string, parent?: string }>} */
+  const list = { 'meu.mp4': { tool: 'photo' }, 'feito.mp4': {}, 'quadro.png': { tool: 'frame', parent: 'meu.mp4' } }
+  const of = (/** @type {{ tool?: string, parent?: string }} */ e) => originOf(e, f => list[f])
+  for (const tool of ['frame', 'loop']) {
+    assert.equal(of({ tool, parent: 'meu.mp4' }), null)
+    assert.equal(of({ tool, parent: 'feito.mp4' }), 'generated')
+    assert.equal(of({ tool }), 'generated', 'de antes de guardar o vídeo')
+  }
+  assert.equal(of({ tool: 'upscale', parent: 'quadro.png' }), 'enhanced')
+})
+
+test('quem aparece continua em cena: a autorização segue a foto pelas ferramentas', () => {
+  /** @type {Record<string, { tool?: string, parent?: string }>} */
+  const list = { 'foto.png': { tool: 'photo' }, 'feita.png': {}, 'corte.png': { tool: 'cutout', parent: 'foto.png' } }
+  const from = (/** @type {{ tool?: string, parent?: string }} */ e) => fromPhoto(e, f => list[f])
+  for (const tool of ['edit', 'relight', 'expand', 'backdrop', 'upscale', 'frame', 'extend']) {
+    assert.equal(from({ tool, parent: 'foto.png' }), true, tool)
+    assert.equal(from({ tool, parent: 'corte.png' }), true, tool)
+    assert.equal(from({ tool, parent: 'feita.png' }), false, tool)
+    assert.equal(from({ tool, parent: 'apagada.png' }), true, 'sem saber, pergunta')
+  }
+  assert.equal(from({ tool: 'edit' }), true, 'foto aberta do PC')
+  assert.equal(from({}), false)
+  assert.equal(from({ tool: 'cloud' }), false)
 })
 
 test('autorização: vale de onde a foto veio, e um agente de fora não escapa mandando só o nome dela', () => {

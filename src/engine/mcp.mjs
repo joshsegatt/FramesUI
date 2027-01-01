@@ -84,13 +84,13 @@ const OWN_TEXT = ['edit', 'extend', 'speak']
 export function filmTexts(history) {
   const byFile = new Map(history.map(e => [e.file, e]))
   const texts = new Set(history.flatMap(e => (e.director ? [e.prompt, e.english] : [])).filter(Boolean))
-  // O GIF e o último quadro não guardam de que vídeo vieram, só o texto dele.
+  // O GIF e o último quadro de antes de 2027 não guardam de que vídeo vieram, só o texto dele.
   const videos = new Map(history.filter(e => e.kind === 'video').map(e => [e.prompt, e]))
   /** @param {import('./history.mjs').Entry} e @returns {boolean} */
   const isFilm = e => {
     if (e.director || texts.has(e.prompt) || texts.has(e.english)) return true
     if (OWN_TEXT.includes(e.tool ?? '')) return false
-    if (e.tool === 'loop' || e.tool === 'frame') {
+    if (!e.parent && (e.tool === 'loop' || e.tool === 'frame')) {
       const video = videos.get(e.prompt)
       return !video || isFilm(video)
     }

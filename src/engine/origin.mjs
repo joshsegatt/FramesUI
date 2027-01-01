@@ -13,6 +13,8 @@ const SOURCES = { generated: 'trainedAlgorithmicMedia', composite: 'compositeWit
 const PARTIAL = ['edit', 'expand', 'relight', 'backdrop']
 /** As que só melhoram ou recortam o que receberam. */
 const ENHANCES = ['upscale', 'cutout']
+/** As que só copiam um pedaço do vídeo. */
+const COPIES = ['loop', 'frame']
 
 /**
  * De onde veio um resultado; null: a foto da própria pessoa, que não é de IA. Recortar ou ampliar não muda a origem do que já era de IA.
@@ -23,19 +25,35 @@ export function originOf(e, find) {
   /** @type {{ tool?: string, parent?: string } | undefined} */
   let at = e
   const seen = new Set()
+  let improved = false
   // Recortada, ampliada e recortada de novo: vale o começo da cadeia.
-  while (at && ENHANCES.includes(at.tool ?? '') && !seen.has(at)) {
-    if (!at.parent) return 'enhanced'
+  while (at && [...ENHANCES, ...COPIES].includes(at.tool ?? '') && !seen.has(at)) {
+    improved ||= ENHANCES.includes(at.tool ?? '')
+    // GIF e quadro de antes de guardarem o vídeo de onde saíram: não se sabe, conta como gerado.
+    if (!at.parent) return COPIES.includes(at.tool ?? '') ? 'generated' : 'enhanced'
     seen.add(at)
     at = find(at.parent)
   }
-  if (at?.tool === 'photo') return at === e ? null : 'enhanced'
+  if (at?.tool === 'photo') return improved ? 'enhanced' : null
   // O que já saiu da lista conta como gerado.
   return PARTIAL.includes(at?.tool ?? '') ? 'composite' : 'generated'
 }
 
-/** É uma foto da própria pessoa, só recortada ou ampliada no máximo? @param {{ tool?: string, parent?: string }} e @param {Parameters<typeof originOf>[1]} find */
-export const ownPhoto = (e, find) => [null, 'enhanced'].includes(originOf(e, find))
+/**
+ * Veio de uma foto ou de um vídeo da própria pessoa? Editar, trocar a luz ou o fundo e tirar um quadro não tiram de cena quem está nela.
+ * Sem saber de onde veio (o começo já foi apagado), vale que sim: perguntar à toa custa menos. @param {{ tool?: string, parent?: string }} e @param {Parameters<typeof originOf>[1]} find
+ */
+export function fromPhoto(e, find) {
+  /** @type {{ tool?: string, parent?: string } | undefined} */
+  let at = e
+  const seen = new Set()
+  while (at && [...PARTIAL, ...ENHANCES, ...COPIES, 'extend'].includes(at.tool ?? '') && !seen.has(at)) {
+    if (!at.parent) return true
+    seen.add(at)
+    at = find(at.parent)
+  }
+  return !at || at.tool === 'photo'
+}
 /**
  * Falta a autorização de quem aparece na foto? Vale de onde a foto veio, não por qual campo ela chegou: um agente de fora também a põe na
  * pasta do motor (image.upload) e manda só o nome (reuse). Na janela, o nome é o da variação, que já foi autorizada; no Agente da janela, a
@@ -45,7 +63,7 @@ export const ownPhoto = (e, find) => [null, 'enhanced'].includes(originOf(e, fin
 export function needsConsent({ consent, origin, reuse, entry }, find) {
   if (consent === true) return false
   if (reuse) return origin === 'mcp'
-  return !entry || (origin !== 'agent' && ownPhoto(entry, find))
+  return !entry || (origin !== 'agent' && fromPhoto(entry, find))
 }
 
 const utf8 = new TextEncoder()

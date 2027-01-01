@@ -273,7 +273,7 @@ test('pedido de vídeo sem resposta: avisa, e o mesmo pedido volta com a mesma c
     await cloud.useKey(KEY)
     s.lose = true
     const lost = cloud.video('r1', { prompt: 'x' }, asked)
-    assert.deepEqual(cloud.state().jobs.map(j => [j.id, j.kind]), [['r1', 'video']], 'aparece desde o envio')
+    assert.deepEqual(cloud.state().jobs.map(j => [j.id, j.kind, j.sending]), [['r1', 'video', true]], 'aparece desde o envio, e fechar agora pergunta')
     await assert.rejects(cloud.video('r1', { prompt: 'x' }, asked), 'o mesmo clique não sai duas vezes')
     await assert.rejects(lost, e => e.unsure === true)
     assert.equal(cloud.state().jobs.length, 0)
@@ -370,6 +370,29 @@ test('a lista dos vídeos pagos presa por outro programa não é lista vazia, e 
     mkdirSync(path.join(folder, 'cloud-doubt.json'))
     await assert.rejects(cloud.video('r1', { prompt: 'x' }, { prompt: 'x', model: 'a/v', name: 'V' }), /cloud-doubt.json/)
     assert.equal(s.asked.filter(a => a.at === '/api/v1/videos').length, 0)
+  } finally {
+    cloud.close(), s.close(), rmSync(folder, { recursive: true })
+  }
+})
+test('disco que falha: o que não saiu não fica na tela nem no teto; o aceito guarda a chave até a lista ser gravada', async () => {
+  const s = await fake()
+  const { cloud, folder } = setup(s, { everyMs: 20 })
+  const asked = { prompt: 'x', model: 'a/v', name: 'V' }
+  const log = []
+  const hold = { take: () => log.push('take'), free: () => log.push('free') }
+  const doubt = path.join(folder, 'cloud-doubt.json')
+  try {
+    await cloud.useKey(KEY)
+    mkdirSync(`${doubt}.new`) // a gravação falha, e a leitura não
+    await assert.rejects(cloud.video('r1', { prompt: 'x' }, asked, hold))
+    assert.deepEqual([log, cloud.state().jobs.length, s.asked.filter(a => a.at === '/api/v1/videos').length], [['take', 'free'], 0, 0])
+    rmSync(`${doubt}.new`, { recursive: true })
+    const jobs = path.join(folder, 'cloud-jobs.json')
+    mkdirSync(`${jobs}.new`)
+    await cloud.video('r2', { prompt: 'x' }, asked, hold)
+    assert.deepEqual([existsSync(doubt), existsSync(jobs), cloud.state().jobs[0].sending], [true, false, undefined], 'fechado agora, o mesmo pedido volta com a mesma chave')
+    rmSync(`${jobs}.new`, { recursive: true })
+    await until('a lista gravada', () => existsSync(jobs) && !existsSync(doubt))
   } finally {
     cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }

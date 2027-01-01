@@ -46,7 +46,7 @@ import { Install, LAST } from './Install'
 import { setWorking } from './cue/pulse'
 import { backTarget, versionsOf } from './versions'
 import { MAX_REFS } from '../engine/reference.mjs'
-import { ownPhoto } from '../engine/origin.mjs'
+import { fromPhoto } from '../engine/origin.mjs'
 import { expectedSeconds } from '../engine/pace.mjs'
 import { VIDEO_SIZES } from '../engine/video.mjs'
 import type { LoopFormat, LoopSize } from '../engine/animation.mjs'
@@ -599,7 +599,7 @@ export function App() {
   const ofPerson = (file: string) => {
     const find = (f: string) => history.find(e => e.file === f)
     const entry = find(file)
-    return !!entry && ownPhoto(entry, find)
+    return !!entry && fromPhoto(entry, find)
   }
   const askAgreed = refs.some(({ ref }) => ref.kind === 'character' && ('image' in ref || ('file' in ref && ofPerson(ref.file))))
   // Com fotos de referência, quem gera é o FLUX.2 Klein (o mesmo do Editar), e não o modelo do seletor.

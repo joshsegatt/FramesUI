@@ -444,7 +444,7 @@ export function CloudPage({ history, onResults, onOpen, onFail }: Props) {
                     {tr('Stop waiting')}
                   </button>
                 ) : (
-                  <small className="muted">{tr('Already accepted: you can close FramesUI, it comes when you open again.')}</small>
+                  <small className="muted">{j.sending ? tr('Sending the request: keep FramesUI open until it is accepted.') : tr('Already accepted: you can close FramesUI, it comes when you open again.')}</small>
                 )}
               </div>
             ))}

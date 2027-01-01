@@ -50,7 +50,7 @@ import {
 } from '@phosphor-icons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
 import { CopyButton, Reply, spent, StepDetail, WorkLog } from './AgentParts'
-import { FilmCard, filmTalks, type FilmTalk } from './AgentFilm'
+import { FilmCard, filmTalks, onTheWay, type FilmTalk } from './AgentFilm'
 import { docNow, loadFilm, mk, stopFilm, subscribe, workNow } from './film'
 import { Thumb } from './Gallery'
 import { plainText } from './richtext.mjs'
@@ -1656,7 +1656,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
             onSelect={setPiece}
             onVersion={onVersion}
             onRedo={id => void changePiece(pieceOf(id), '')}
-            canRedo={!busy && !running && !doing.size}
+            canRedo={!busy && !running && !doing.size && !onTheWay(film)}
             canAssemble={!film.film && film.clips.every((c, i) => !!c && known.has(c) && !clipDue(film, i)) && !busy && !running && !doing.size}
             onAssemble={onAssemble}
           />

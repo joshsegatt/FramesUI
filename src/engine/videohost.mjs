@@ -229,7 +229,7 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
     }
     if (!file) throw new Error(tr('The engine finished without returning an image.'))
     /** @type {Entry} */
-    const entry = { tool: 'loop', file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: engineNow(), graph }
+    const entry = { tool: 'loop', parent: video.file, file, prompt: video.prompt, seed: video.seed, model: format === 'gif' ? 'GIF' : 'WebP', width, height, steps: 0, cfg: 0, duration: video.duration, seconds: done.seconds, at: Date.now(), engine: engineNow(), graph }
     addHistory([entry])
     return entry
     },
@@ -253,7 +253,7 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
       if (!made) throw new Error(tr('The engine finished without returning an image.'))
       const [width, height] = pngSize(made.bytes)
       /** @type {Entry} */
-      const entry = { tool: 'frame', file: made.filename, prompt: video.prompt, seed: video.seed, model: video.model, width, height, steps: 0, cfg: 0, seconds: done.seconds, at: Date.now() }
+      const entry = { tool: 'frame', parent: video.file, file: made.filename, prompt: video.prompt, seed: video.seed, model: video.model, width, height, steps: 0, cfg: 0, seconds: done.seconds, at: Date.now() }
       addHistory([entry])
       return entry
     },
