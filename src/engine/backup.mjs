@@ -112,6 +112,7 @@ export function renameIn(v, names) {
     if (names.has(v)) return names.get(v)
     const folder = /^(.+)( \[(?:output|input)\])$/.exec(v)
     if (folder) return (names.get(folder[1]) ?? folder[1]) + folder[2]
+    if (v.includes('|')) return v.split('|').map(x => names.get(x) ?? x).join('|') // o que fez o desenho do fim de um plano (endKey)
     const url = /^(frames:\/\/(?:output|input)\/)([^/?#]+)$/.exec(v)
     if (!url) return v
     try {

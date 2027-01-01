@@ -28,9 +28,9 @@ export const nextName = (dir, prefix, ext) => `${prefix}_${String((highest(readd
 /** Guarda o número dos que vão ser apagados: antes de apagar, para um resultado que nasce no meio não o pegar. @param {string} dir @param {string[]} files */
 export function keepNumbers(dir, files) {
   const there = readdirSync(dir)
-  const top = highest(there)
+  const top = highest(there.filter(f => f.endsWith(KEPT))) // um resultado mais novo não basta: pode ser um de passagem, que o app apaga logo
   for (const [key, n] of highest(files)) {
-    if (n < (top.get(key) ?? 0)) continue // há um mais novo que fica
+    if (n <= (top.get(key) ?? 0)) continue
     const prefix = files.map(numbered).find(is => is?.prefix.toLowerCase() === key)?.prefix
     const kept = `${prefix}_${String(n).padStart(5, '0')}_${KEPT}`
     writeFileSync(path.join(dir, kept), '')

@@ -17,7 +17,10 @@ test('o número de um resultado apagado não volta: o filme que ainda o cita nã
     assert.equal(nextName(dir, 'Frames_director', 'png'), 'Frames_director_00001_.png')
     for (const f of ['Frames_director_00001_.png', 'Frames_director_00002_.png', 'Frames_director_00003_.png', 'Frames_00009_.png', 'Frames_loop_00001.gif']) make(f)
     bin('Frames_director_00002_.png')
-    assert.equal(readdirSync(dir).some(f => f.endsWith('.last')), false, 'há um mais novo: nada a guardar')
+    // O 3 era de passagem (o app o apaga sem passar por aqui): o 2 apagado continua sem voltar.
+    rmSync(path.join(dir, 'Frames_director_00003_.png'))
+    assert.equal(nextName(dir, 'Frames_director', 'png'), 'Frames_director_00003_.png')
+    make('Frames_director_00003_.png')
     bin('Frames_director_00003_.png', 'Frames_director_00001_.png', 'Frames_loop_00001.gif')
     assert.equal(nextName(dir, 'Frames_director', 'png'), 'Frames_director_00004_.png')
     assert.equal(nextName(dir, 'Frames_loop', 'gif'), 'Frames_loop_00002_.gif')
