@@ -2090,6 +2090,7 @@ action('frames:legal', { name: 'app.legal', description: 'Open the license of th
   const failed = await shell.openPath(app.isPackaged ? path.join(process.resourcesPath, packed) : path.join(app.getAppPath(), source))
   if (failed) await shell.openExternal(`https://github.com/joshsegatt/FramesUI/blob/main/${source}`)
 })
+action('frames:support', { name: 'app.support', description: 'Open the page where people can support the project.', risk: 'read', ui: true, input: obj() }, () => shell.openExternal('https://github.com/sponsors/joshsegatt'))
 
 /** Envia uma imagem à pasta de entrada do motor e devolve o nome que o motor deu. @param {Uint8Array} bytes @param {string} [prefix] @param {number} [maxMb] limite, para foto de fora; resultado do Frames pode ser maior */
 async function uploadImage(bytes, prefix = 'frames_inicio', maxMb = 25) {

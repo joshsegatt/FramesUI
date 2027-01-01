@@ -182,6 +182,12 @@ button.set-row {
   max-width: 260px;
 }
 
+/* No cartão do computador tudo começa à esquerda. */
+.set-computer .set-buttons {
+  justify-content: flex-start;
+  max-width: none;
+}
+
 /* Botões e lista da página no molde dos controles da folha: 38 px, cantos de 9 px, contorno da divisória. */
 .settings .btn {
   min-height: 38px;

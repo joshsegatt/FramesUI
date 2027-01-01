@@ -474,6 +474,9 @@ function Computer({ boot, diagButton, setError }: { boot: BootInfo; diagButton: 
           <button className="btn small" onClick={() => window.api.legal('notices').catch(() => {})}>
             {tr('Credits')}
           </button>
+          <button className="btn small" onClick={() => window.api.support().catch(() => {})}>
+            {tr('Support the project')}
+          </button>
         </span>
       </div>
     </aside>
