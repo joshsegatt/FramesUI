@@ -2498,7 +2498,7 @@
   "Approve": "Одобрить",
   "Reject": "Отклонить",
   "The next step makes this shot again, and this version is kept.": "На следующем этапе этот план будет сделан заново, а эта версия сохранится.",
-  "Out of date: a sheet changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "Устарел: лист изменился после того, как план был сделан. На следующем этапе он будет сделан заново; одобрите его, чтобы оставить как есть.",
+  "Out of date: a sheet or the product changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "Устарел: лист или товар изменился после того, как план был сделан. На следующем этапе он будет сделан заново; одобрите его, чтобы оставить как есть.",
   "The one in the film and another one, side by side. The one you do not use is kept.": "Тот, что в фильме, и другой, рядом. Тот, который вы не выберете, сохранится.",
   "In the film": "В фильме",
   "Use this one": "Использовать этот",

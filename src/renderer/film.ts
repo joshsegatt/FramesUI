@@ -2,7 +2,7 @@
 // o Cue (AgentFilm.tsx) chamam as mesmas funções sobre o mesmo documento, então um filme começado num lugar continua no outro.
 import { msg, num, tr } from '../i18n.mjs'
 import { CAMERA_DOWNLOAD } from '../engine/camera.mjs'
-import { BEST_TAKES, bestTake, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
+import { BEST_TAKES, bestTake, clipDue, continues, endKey, endOf, filmsHere, frameDue, frameOdd, frameWaits, keepNext, keepVersion, pickVersion, settleOrders, shotCost, shotPictures, strayedBefore, TAKE_TRIES, takesOf, verdictOf, filmSize, withEnd, withOwn, withSheet, withTake, withUnseen } from '../engine/director.mjs'
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
@@ -356,8 +356,8 @@ export function filmRunner(deps: FilmDeps) {
       setMaking(keys, false)
     }
   }
-  /** Refazer um plano já filmado guarda o que havia, para comparar e voltar. */
-  const keep = (id: string, list: number[]) => patch(id, x => list.reduce((y, i) => (y.clips[i] ? keepVersion(y, i) : y), x))
+  /** Refazer um plano já filmado guarda o que havia, nele e nos que continuam dele, para comparar e voltar. */
+  const keep = (id: string, list: number[]) => patch(id, x => list.reduce((y, i) => (y.clips[i] ? keepVersion(y, i) : keepNext(y, i)), x))
   async function makeFrames(id: string, only?: number) {
     stops.delete(id)
     const d = docNow(id)

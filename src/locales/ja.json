@@ -2354,7 +2354,7 @@
   "Approve": "承認",
   "Reject": "却下する",
   "The next step makes this shot again, and this version is kept.": "次のステップでこのショットを作り直します。このバージョンは残ります。",
-  "Out of date: a sheet changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "古い状態です：このショットの作成後にシートが変わりました。次のステップで作り直します。このまま残すには承認してください。",
+  "Out of date: a sheet or the product changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "古い状態です：このショットの作成後にシートか商品が変わりました。次のステップで作り直します。このまま残すには承認してください。",
   "The one in the film and another one, side by side. The one you do not use is kept.": "映画で使っているものと別のものを並べて表示します。使わない方も残ります。",
   "In the film": "映画で使用中",
   "Use this one": "これを使う",

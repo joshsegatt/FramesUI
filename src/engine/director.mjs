@@ -695,8 +695,9 @@ export function withSheet(doc, id, file) {
 }
 /** Marca como velho o que já foi feito nestes planos, sem apagar nada. @template {Cut} D @param {D} doc @param {number[]} uses @returns {D} */
 function aged(doc, uses) {
-  const old = { ...doc, marks: marking(doc, uses.map(i => doc.clips[i]), null) }
-  return { ...doc, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
+  const old = { ...doc, marks: marking(doc, uses.map(i => doc.clips[i]).filter(c => !isOwn(doc, c)), null) }
+  // O plano que parte de uma foto da pessoa só tem o vídeo para marcar: o quadro é dela.
+  return { ...doc, marks: marking(old, uses.map(i => (continues(doc.plan, i) || isOwn(doc, doc.frames[i]) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
 }
 
 /**
@@ -761,8 +762,8 @@ export function versionsOf(doc, i) {
 export function keepVersion(doc, i, fresh = []) {
   return keepNext(keepOne(doc, i, fresh), i)
 }
-/** Só os que continuam do plano. @template {Cut} D @param {D} doc @param {number} i @returns {D} */
-function keepNext(doc, i) {
+/** Só os que continuam do plano: o vídeo dele já saiu (a boca do Clipe), e o deles sai quando ele for filmado de novo. @template {Cut} D @param {D} doc @param {number} i @returns {D} */
+export function keepNext(doc, i) {
   let next = doc
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < doc.frames.length; k++) if (doc.clips[k + 1]) next = keepOne(next, k + 1)
   return next
@@ -802,6 +803,7 @@ export function pickVersion(doc, i, n) {
     if (clips[k] && filmed && !isOwn(doc, clips[k]) && filmed !== partOf({ ...doc, plan }, k)) {
       if (k !== i) plan.shots[k] = keepOne(was, k).plan.shots[k]
       clips[k] = null
+      odd[k] = frameOdd({ ...doc, frames }, k) // o aviso do vídeo sai com ele; o do quadro fica
     }
   })
   return chosen({ ...doc, plan, frames, clips, odd, ...strayed, film: undefined }, i)
@@ -818,13 +820,13 @@ const rebuild = (doc, order, stale = new Set(), was = doc.plan.shots) => {
   const shots = tidyAfter(order.map(k => doc.plan.shots[k < 0 ? -k - 1 : k])).map((s, i) => (s.after === 'continue' && moved(i + 1) && isOwn(doc, doc.frames[order[i + 1]]) ? { ...s, after: /** @type {const} */ ('cut') } : s))
   // Continua de outro vizinho que o de antes: o quadro dele era o último do vídeo de outro plano.
   shots.forEach((_, i) => i > 0 && shots[i - 1].after === 'continue' && moved(i) && stale.add(i))
-  const clips = pick(doc.clips)
+  const [clips, odd] = [pick(doc.clips), pick(doc.odd)]
   // Clipe: quem canta mudou de lugar na música (a ordem ou a duração de um plano de antes), e a boca não bate mais com o trecho.
   if (doc.plan.studio === 'clip')
     shots.forEach((s, i) => {
-      if (s.sings && order[i] >= 0 && !isOwn(doc, clips[i]) && songAt(shots, i) !== songAt(was, order[i])) clips[i] = null
+      if (s.sings && order[i] >= 0 && !isOwn(doc, clips[i]) && clips[i] && songAt(shots, i) !== songAt(was, order[i])) [clips[i], odd[i]] = [null, frameOdd(doc, order[i])]
     })
-  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd: pick(doc.odd), clips, ...(doc.strayed ? { strayed: pick(doc.strayed) } : {}), ...(doc.orders ? { orders: pick(doc.orders) } : {}), film: undefined }
+  return { ...doc, plan: { ...doc.plan, shots }, frames: pick(doc.frames), odd, clips, ...(doc.strayed ? { strayed: pick(doc.strayed) } : {}), ...(doc.orders ? { orders: pick(doc.orders) } : {}), film: undefined }
 }
 
 /** Leva o plano `from` para a posição `to`. @template {Cut} D @param {D} doc @param {number} from @param {number} to @returns {D} */
@@ -920,7 +922,10 @@ export const editKept = (doc, i, change) => keepLost(doc, d => editShot(d, i, ch
  * Troca a música do filme (null: sem trilha). No Clipe, os planos em que alguém canta são filmados de novo; nos outros, só a montagem.
  * @template {Cut} D @param {D} doc @param {any} song @returns {D}
  */
-export const withSong = (doc, song) => ({ ...doc, song, clips: doc.plan.studio === 'clip' ? doc.clips.map((c, i) => (doc.plan.shots[i].sings && !isOwn(doc, c) ? null : c)) : doc.clips, film: undefined })
+export function withSong(doc, song) {
+  const out = doc.clips.map((c, i) => !!c && doc.plan.studio === 'clip' && !!doc.plan.shots[i].sings && !isOwn(doc, c))
+  return { ...doc, song, clips: doc.clips.map((c, i) => (out[i] ? null : c)), odd: doc.odd.map((o, i) => (out[i] ? frameOdd(doc, i) : o)), film: undefined }
+}
 
 /**
  * Troca a foto do produto, ou a descrição dela, no Anúncio: o que foi feito com a de antes fica, marcado como velho.

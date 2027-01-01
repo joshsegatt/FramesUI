@@ -128,7 +128,7 @@ export function Review({ doc, i, history, src, change, busy }: { doc: FilmDoc; i
         )}
       </div>
       {state === 'no' && <small>{tr('The next step makes this shot again, and this version is kept.')}</small>}
-      {state === 'old' && <small>{tr('Out of date: a sheet changed after this shot was made. The next step makes it again; approve it to keep it as it is.')}</small>}
+      {state === 'old' && <small>{tr('Out of date: a sheet or the product changed after this shot was made. The next step makes it again; approve it to keep it as it is.')}</small>}
       <HowMade history={history} files={pieces({ frame, clip })} />
       {other && (
         <Picker open={open} onClose={() => setOpen(false)} title={tr('Shot {0}', num(i + 1))} about={tr('The one in the film and another one, side by side. The one you do not use is kept.')} className="studio-compare">

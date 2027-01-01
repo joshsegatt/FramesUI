@@ -601,7 +601,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
   const change = (fn: (d: FilmDoc) => FilmDoc) => patch(doc.id, fn)
   /** Tirar um plano com algo feito pergunta antes: as versões dele saem junto. */
   const removeShot = async (i: number) => {
-    if ((doc.frames[i] || doc.clips[i]) && !(await confirmDelete({ title: tr('Remove shot {0}?', num(i + 1)), text: [tr('The shot and its other versions leave the film. Their pictures and videos stay in the History.')], action: tr('Remove') }))) return
+    if ((doc.frames[i] || doc.clips[i] || doc.plan.shots[i].versions?.length) && !(await confirmDelete({ title: tr('Remove shot {0}?', num(i + 1)), text: [tr('The shot and its other versions leave the film. Their pictures and videos stay in the History.')], action: tr('Remove') }))) return
     change(x => keepLost(x, d => dropShot(d, i)))
     setPick({ kind: 'film' })
   }
@@ -1184,7 +1184,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
               <FilmBudget key={`budget-${doc.id}`} doc={doc} crew={crew} due={unfilmed.filter(i => plan.shots[i].by && !orders[i])} onError={setError} />
               <SongChip
                 value={doc.song ?? null}
-                onPick={x => change(d => withSong(d, x))}
+                onPick={x => change(d => keepLost(d, y => withSong(y, x)))}
                 songs={songs}
                 seconds={total}
                 label={kind === 'clip' ? tr('Song') : tr('Soundtrack')}

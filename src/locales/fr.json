@@ -2402,7 +2402,7 @@
   "Approve": "Approuver",
   "Reject": "Refuser",
   "The next step makes this shot again, and this version is kept.": "L’étape suivante refait ce plan, et cette version est conservée.",
-  "Out of date: a sheet changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "Obsolète : une planche a changé après la création de ce plan. L’étape suivante le refait ; approuvez-le pour le garder tel quel.",
+  "Out of date: a sheet or the product changed after this shot was made. The next step makes it again; approve it to keep it as it is.": "Obsolète : une planche ou le produit a changé après la création de ce plan. L’étape suivante le refait ; approuvez-le pour le garder tel quel.",
   "The one in the film and another one, side by side. The one you do not use is kept.": "Celui du film et un autre, côte à côte. Celui que vous n’utilisez pas est conservé.",
   "In the film": "Dans le film",
   "Use this one": "Utiliser celui-ci",

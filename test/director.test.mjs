@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { keepLost, bestTake, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { keepLost, keepNext, withSong, bestTake, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -760,4 +760,16 @@ test('Clipe: voltar a uma versão de outra duração não deixa boca nenhuma for
   const at = (/** @type {string} */ clip) => /** @type {any} */ (versionsOf(doc, 1).find(v => v.clip === clip)).n
   assert.equal(pickVersion(doc, 1, at('2.mp4')).clips[1], '2.mp4')
   assert.equal(pickVersion(doc, 1, at('2b.mp4')).clips[1], null)
+})
+
+test('Clipe: o vídeo do cantor sai com o aviso dele, e o plano que continua dele fica guardado ao refilmar', () => {
+  const film = { ...made('clip', { seconds: 3 }, { sings: true, after: 'continue' }, {}), odd: [null, 'O vídeo sai do lugar', null] }
+  const longer = editKept(film, 0, { seconds: 5 })
+  assert.deepEqual([longer.clips, longer.odd], [[null, null, '3.mp4'], [null, null, null]])
+  assert.ok(keeps({ ...keepNext(longer, 1), clips: [null, 'novo.mp4', null] }, 2, '3.mp4'))
+  const back = pickVersion({ ...longer, clips: ['1b.mp4', '2b.mp4', '3.mp4'], odd: [null, 'O vídeo sai do lugar', null] }, 0, 1)
+  assert.deepEqual([back.clips[1], back.odd[1]], [null, null])
+  // Outra música: a boca não serve mais, e o vídeo fica guardado.
+  const song = keepLost(film, d => withSong(d, { audioFile: 'b.mp3', start: 0 }))
+  assert.deepEqual([song.clips[1], song.odd[1], keeps(song, 1, '2.mp4')], [null, null, true])
 })
