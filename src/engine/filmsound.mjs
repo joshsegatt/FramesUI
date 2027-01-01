@@ -76,7 +76,7 @@ const HEARD = {
 const AMBIENT = [
   [/\b(?:rain(?!bow)|downpour|(?:thunder)?storm(?!ing))/i, 'pouring rain'],
   [/thunder|lightning|\bstorm/i, 'distant rolling thunder'],
-  [/\b(?:fire(?!d\b|s (?:an?|the|his|her|their|its|at|back)\b)|(?:camp|bon|wild|brush|forest)fires?\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
+  [/\b(?:fire(?!d\b|s\b)|(?!(?:mis|back|gun|cease|cross)fires?\b)\w+fires?\b|fires\b(?! (?:an?|one|two|three|the|his|her|their|its|at|back|into|toward|towards|wildly|again|arrows|shots|bullets)\b)|(?<=^|[^\w\s]\s*|\b(?:the|these|those|of|by|small|big|huge|two|three|many) )fires\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
   [/\b(?:(?:whirl)?wind(?:s|y|swept|blown|storms?)?\b|desert|dune|mountain|rooftop|cliff|snow|(?:sand|dust)storm)/i, 'gusts of wind'],
   [/\b(?:seas?|oceans?|beach(?:es|front|side)?|waves|(?:sea)?shores?(?:lines?)?|oceanfront)\b/i, 'waves breaking'],
   [/\b(?:river|waterfall|streams?\b(?! down))/i, 'running water'],
@@ -98,9 +98,9 @@ export function heardText(plan, shots) {
   const heard = (/** @type {string} */ about) => AMBIENT.filter(([re]) => re.test(about)).map(([, t]) => t)
   // Num filme de lugares diferentes o fundo é de cada plano: junto, as ondas do penhasco soavam dentro do metrô. O texto do Anime é o aprovado de ouvido.
   const apart = plan.studio !== 'anime' && places.length > 1
-  const around = apart ? [] : heard([...places, plan.look, ...list.map(s => s.action)].join(' ')).slice(0, 4)
+  const around = apart ? [] : heard([...places, plan.look, ...list.map(s => s.action)].join('. ')).slice(0, 4)
   const behind = (/** @type {import('./director.mjs').Shot} */ s) => {
-    const near = apart ? heard(`${lookOf(s)} ${s.action}`).slice(0, 2) : []
+    const near = apart ? heard(`${lookOf(s)}. ${s.action}`).slice(0, 2) : []
     return near.length ? ` In the background: ${near.join(', ')}.` : ''
   }
   return [

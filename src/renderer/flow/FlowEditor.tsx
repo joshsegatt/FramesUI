@@ -1260,7 +1260,8 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
   }
   /** O vazio é o fundo e o que está num grupo, não um nó: a biblioteca desenha os nós dentro do fundo. */
   const onVoid = (e: globalThis.MouseEvent | TouchEvent) => {
-    const at = e.target as Element | null
+    // No toque, o alvo do evento é onde o dedo começou.
+    const at = 'changedTouches' in e ? document.elementFromPoint(e.changedTouches[0].clientX, e.changedTouches[0].clientY) : (e.target as Element | null)
     return !!at?.closest?.('.react-flow__pane') && !at.closest('.react-flow__node-frames')
   }
   const onReconnectEnd = (e: globalThis.MouseEvent | TouchEvent, old: Edge, _: unknown, end: FinalConnectionState) => {

@@ -154,6 +154,12 @@ try {
   fail((await wires()) === all0 - 1, `Fios: ${all0} antes, ${await wires()} depois de soltar um.`)
   await app.shot('nos-fio')
   if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
+  // Com o dedo, puxar um fio de um ponto e soltar no vazio abre a busca, como com o mouse.
+  const from = await js(`(() => { for (const h of document.querySelectorAll('.react-flow__node-frames .react-flow__handle.source')) { const r = h.getBoundingClientRect(); const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]; if (document.elementFromPoint(x, y) === h) return [x, y] } })()`)
+  fail(from, 'Nenhum ponto de saída à vista.')
+  for (const [type, at] of /** @type {[string, number[] | null][]} */ ([['touchStart', from], ['touchMove', [from[0] + 30, from[1] + 30]], ['touchMove', free], ['touchEnd', null]])) await app.cdp('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] })
+  await waitFor('a busca, com o dedo', `!!document.querySelector('.palette')`, 5)
+  if (await js(`!!document.querySelector('.palette')`)) await key('Escape', 'Escape', 27)
 
   // ---- Seed de um em um, três execuções, e a prévia no nó que gera
   const doc = read('test/fixtures/comfy/image_sdxl_simple.json')
