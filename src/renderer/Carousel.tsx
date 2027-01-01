@@ -35,6 +35,8 @@ interface Props {
 }
 
 const FORMATS: CarouselFormat[] = ['4:5', '1:1', '3:4']
+/** Quantos slides, até a pessoa (ou o Agente) dizer outro número. */
+const SLIDES = 6
 const ROLE_NAMES: Record<SlideRole, string> = {
   cover: msg('Cover'),
   point: msg('Point'),
@@ -290,7 +292,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const { doc, covers: coverSet, making } = useSyncExternalStore(subscribe, () => work)
   const [saved, setSaved] = useState<CarouselDoc[]>([])
   const [brief, setBrief] = useKept('carousel.brief', '')
-  const [count, setCount] = useKept('carousel.count', 6)
+  const [count, setCount] = useKept('carousel.count', SLIDES)
   const [panorama, setPanorama] = useKept('carousel.panorama', false)
   const slides = Math.min(count, panorama ? MAX_PANORAMA : MAX_SLIDES)
   // O modelo pronto da série ('auto': o plano escolhe a tipografia e o visual, como antes) e a janela de escolher.
@@ -308,14 +310,6 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
       ideaBox.current?.focus({ preventScroll: true })
     }
   }
-  // O Agente mandou um tema: abre o começo com ele (um carrossel aberto fica aberto; o tema espera em "Novo carrossel").
-  useEffect(() => {
-    if (!start) return
-    setBrief(start.brief.slice(0, 1500))
-    if (start.slides) setCount(Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, start.slides)))
-    setWork(w => (w.doc ? w : { ...w, covers: null }))
-    onStarted?.()
-  }, [start?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   const [format, setFormat] = useKept<CarouselFormat>('carousel.format', '4:5')
   const [anchor, setAnchor] = useKept<Anchor | null>('carousel.anchor', null)
   // Foto de uma pessoa: só com a confirmação de que ela autorizou (o processo principal confere de novo).
@@ -324,6 +318,20 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
   const [aiNote, setAiNote] = useKept('carousel.aiNote', true)
   const [busy, setBusy] = useKept<string | null>('carousel.busy', null)
   const [error, setError] = useKept('carousel.error', '')
+  // O Agente mandou um tema: abre o começo com ele (um carrossel aberto fica aberto; o tema espera em "Novo carrossel").
+  // A foto, a autorização, o modelo e o panorama de antes eram de outro carrossel.
+  useEffect(() => {
+    if (!start) return
+    setBrief(start.brief.slice(0, 1500))
+    setCount(Math.min(MAX_SLIDES, Math.max(MIN_SLIDES, start.slides ?? SLIDES)))
+    setAnchor(null)
+    setConsent(false)
+    setTemplate('auto')
+    setPanorama(false)
+    if (!work.doc) setError('')
+    setWork(w => (w.doc ? w : { ...w, covers: null }))
+    onStarted?.()
+  }, [start?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   // Hashtags como a pessoa digita (com o espaço do fim): viram a lista ao sair do campo.
   const [tags, setTags] = useState('')
   useEffect(() => setTags(doc?.hashtags.join(' ') ?? ''), [doc?.id]) // eslint-disable-line react-hooks/exhaustive-deps

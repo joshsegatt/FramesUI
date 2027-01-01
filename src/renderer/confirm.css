@@ -138,6 +138,7 @@
   max-width: min(640px, calc(100vw - 48px));
   color: var(--danger);
   overflow-wrap: anywhere;
+  white-space: pre-line;
   pointer-events: auto;
 }
 

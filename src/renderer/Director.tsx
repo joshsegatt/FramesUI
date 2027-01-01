@@ -144,7 +144,8 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
   const [format, setFormat] = useKept<FilmFormat>('studio.format', '9:16')
   const [seconds, setSeconds] = useKept('studio.seconds', 15)
   const [writing, setWriting] = useKept('studio.writing', false)
-  const [error, setError] = useKept('studio.error', '')
+  // A falha é do filme, ou do studio, em que aconteceu: o que se abre depois, daqui ou de outra página, não a mostra.
+  const [error, setError] = useKept(`studio.error.${doc?.id ?? studio ?? 'cinema'}`, '')
   const [saved, setSaved] = useState<FilmDoc[]>([])
   const [pick, setPick] = useState<Pick>({ kind: 'film' })
   const [side, setSide] = useState<Side>('scene')
