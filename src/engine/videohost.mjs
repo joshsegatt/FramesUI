@@ -9,6 +9,7 @@ import { fitClips, joinPrompt } from './director.mjs'
 import { isVideoFile, keepParams, pngSize } from './history.mjs'
 import { swapFiles } from './image.mjs'
 import { mp4Info } from './mp4.mjs'
+import { nextName } from './names.mjs'
 import { makeSmaller } from './smaller.mjs'
 import { extendGraph, extendSize, VIDEO_TEMPLATE, videoPrompt } from './video.mjs'
 
@@ -185,14 +186,6 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
     },
   )
 
-  /** Primeiro nome livre na pasta de saída, no padrão do motor (Prefixo_00001_.ext). */
-  const freeOutputName = (/** @type {string} */ prefix, /** @type {string} */ ext) => {
-    for (let n = 1; ; n++) {
-      const name = `${prefix}_${String(n).padStart(5, '0')}_.${ext}`
-      if (!existsSync(path.join(outputDir, name))) return name
-    }
-  }
-
   // Animação (animation.mjs): GIF ou WebP animado de um vídeo do histórico, sem som. O WebP sai do motor;
   // o GIF é montado aqui com os quadros que o motor devolve.
   createAction(
@@ -223,7 +216,7 @@ export function videoHost({ inputDir, outputDir, getEngine, boot, loadTemplates,
       const frames = done.outputs.filter(o => o.type === 'temp').map(o => pixelsOf(o.bytes))
       if (frames.length) {
         const { picks, delays } = gifTiming(frames.length, length ? frames.length / length : 24)
-        file = freeOutputName('Frames_loop', 'gif')
+        file = nextName(outputDir, 'Frames_loop', 'gif')
         writeFileSync(path.join(outputDir, file), encodeGif(picks.map(i => frames[i]), delays, { bgra: true }))
       }
     }
