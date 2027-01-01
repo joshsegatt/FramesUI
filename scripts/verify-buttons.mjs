@@ -521,6 +521,19 @@ try {
   await host.js(`say('utility-gan_upscaler', { error: 'Download cancelado. Clique em Baixar para continuar de onde parou.' })`)
   await sleep(500)
   fail(!(await js(alarm)), `Cancelar virou aviso: ${await js(alarm)}`)
+  // O modelo de texto diz a falha na linha dele; com outra aba de Ajustes aberta, ela está escondida, e quem diz é o aviso.
+  await nav('settings')
+  await js(`document.querySelector('[data-tab=performance]').click()`)
+  const row = `[...document.querySelectorAll('[data-get]')].find(e => e.checkVisibility())`
+  await waitFor('um modelo de texto para baixar', `!!${row}`, 10)
+  const text = await js(`${row}.dataset.get`)
+  await host.js(`say(${JSON.stringify(text)}, { error: 'caiu a linha' })`)
+  await waitFor('a falha na linha do modelo', `/caiu a linha/.test(${row}.innerText)`, 5)
+  fail(!(await js(alarm)), 'A falha na linha do modelo também virou aviso.')
+  await js(`document.querySelector('[data-tab=general]').click()`)
+  await sleep(300)
+  await host.js(`say(${JSON.stringify(text)}, { error: 'caiu de novo' })`)
+  await waitFor('a falha com a linha escondida', `/caiu de novo/.test(${alarm})`, 5)
 
   console.log('verify:buttons: ok')
 } catch (err) {

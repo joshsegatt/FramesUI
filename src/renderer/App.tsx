@@ -74,8 +74,8 @@ const SAMPLER_NAMES: Record<string, string> = {
 // As mensagens de quando o usuário cancela: a do motor (client.mjs) e a do download.
 const CANCELED = msg('Generation canceled.')
 const STOPPED = msg('Download canceled. Click Download to continue where it stopped.')
-/** A página que já diz sempre o download que falhou; o editor de nós guarda o dele para quando a pessoa voltar. */
-const tellsDownload = (view: View, name: string) => name === 'flow' || view === 'models' || (view === 'settings' && name.startsWith('text:'))
+/** Já há onde ler que o download falhou: a página Modelos, ou o botão dele à vista (GetModel; a outra aba de Ajustes o esconde). O editor de nós guarda o dele para quando a pessoa voltar. */
+const tellsDownload = (view: View, name: string) => name === 'flow' || view === 'models' || [...document.querySelectorAll<HTMLElement>('[data-get]')].some(e => e.dataset.get === name && e.checkVisibility())
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
