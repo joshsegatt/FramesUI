@@ -25,6 +25,9 @@ const highest = files => {
 /** O próximo nome livre, no padrão do motor. @param {string} dir @param {string} prefix @param {string} ext */
 export const nextName = (dir, prefix, ext) => `${prefix}_${String((highest(readdirSync(dir)).get(prefix.toLowerCase()) ?? 0) + 1).padStart(5, '0')}_.${ext}`
 
+/** Os números guardados, para o backup levar: outro PC também não pode dar o nome de um apagado que um filme ainda cita. @param {string} dir */
+export const keptNumbers = dir => readdirSync(dir).filter(f => f.endsWith(KEPT) && numbered(f))
+
 /** Guarda o número dos que vão ser apagados: antes de apagar, para um resultado que nasce no meio não o pegar. @param {string} dir @param {string[]} files */
 export function keepNumbers(dir, files) {
   const there = readdirSync(dir)

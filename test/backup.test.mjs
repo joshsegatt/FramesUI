@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { makeBackup, readBackup, renameIn, restoreBackup } from '../src/engine/backup.mjs'
+import { nextName } from '../src/engine/names.mjs'
 import { withoutRequest } from '../src/engine/clean.mjs'
 
 const limits = { maxChats: 20, maxMemory: 12, maxElements: 50 }
@@ -55,6 +56,20 @@ test('backup e volta num PC vazio: tudo igual, sem o que não é da pessoa', asy
   const again = await restoreBackup({ data: b, from: to, ...limits })
   assert.deepEqual([again.results, again.chats, again.documents], [0, 0, 0])
   assert.equal(readdirSync(path.join(b, 'output')).length, 2)
+})
+
+test('o número de um resultado apagado viaja com o backup, e o maior dos dois lados vale', async t => {
+  const dir = place(t)
+  const [a, b, c, to] = ['a', 'b', 'c', 'copia'].map(d => path.join(dir, d))
+  fill(a, pcA)
+  writeFileSync(path.join(a, 'output', 'Frames_loop_00002_.last'), '')
+  await makeBackup({ data: a, to, version: '1' })
+  await restoreBackup({ data: b, from: to, ...limits })
+  assert.equal(nextName(path.join(b, 'output'), 'Frames_loop', 'gif'), 'Frames_loop_00003_.gif')
+  mkdirSync(path.join(c, 'output'), { recursive: true })
+  writeFileSync(path.join(c, 'output', 'Frames_loop_00007_.last'), '')
+  await restoreBackup({ data: c, from: to, ...limits })
+  assert.equal(nextName(path.join(c, 'output'), 'Frames_loop', 'gif'), 'Frames_loop_00008_.gif')
 })
 
 test('o backup leva a foto de partida que algo usa e a que não é do app, e deixa a solta', async t => {
@@ -232,6 +247,7 @@ test('filme restaurado onde os nomes já existem: o corte, as marcas e o vídeo 
   const film = { clips: ['Frames_00002_.mp4'], trims: { 'Frames_00002_.mp4': [1, 3] }, marks: { 'Frames_00002_.mp4': 'no' }, own: { 'Frames_00002_.mp4': 5, 'eu.png': 0 } }
   assert.deepEqual(renameIn(film, names), { clips: ['Frames_00002__b1.mp4'], trims: { 'Frames_00002__b1.mp4': [1, 3] }, marks: { 'Frames_00002__b1.mp4': 'no' }, own: { 'Frames_00002__b1.mp4': 5, 'eu.png': 0 } })
   assert.deepEqual(renameIn({ ends: [{ key: '16:9|Frames_00002_.mp4|she falls', file: null }] }, names), { ends: [{ key: '16:9|Frames_00002__b1.mp4|she falls', file: null }] })
+  assert.equal(renameIn({ prompt: 'A|Frames_00002_.mp4|B' }, names).prompt, 'A|Frames_00002_.mp4|B', 'o texto da pessoa não muda')
   // O pedido ao motor diz a pasta depois do nome (Ver nós).
   assert.deepEqual(renameIn({ 1: { inputs: { file: 'Frames_00002_.mp4 [output]', image: 'x.png [input]' } } }, names), { 1: { inputs: { file: 'Frames_00002__b1.mp4 [output]', image: 'x.png [input]' } } })
 })

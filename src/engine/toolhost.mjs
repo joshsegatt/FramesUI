@@ -361,9 +361,7 @@ export function toolHost({ inputDir, outputDir, getEngine, boot, loadTemplates, 
         const k = Math.min(1, 480 / Math.max(cut.width, cut.height))
         const size = { width: Math.max(1, Math.round(cut.width * k)), height: Math.max(1, Math.round(cut.height * k)) }
         // Quem abre a foto é o motor, como no recorte: aqui a do celular viria deitada, e WebP não abre.
-        const engine = getEngine()
-        if (!engine) throw new Error(tr('The engine is not running.'))
-        const [opened] = await runGraph(engine.url, smallPrompt(String(cut.startImage), size))
+        const [opened] = (await run(smallPrompt(String(cut.startImage), size), { part: [0, 2] })).outputs
         const photo = nativeImage.createFromBuffer(opened?.bytes ?? Buffer.alloc(0))
         const shape = nativeImage.createFromPath(outputFile(cut.file)).resize({ ...size, quality: 'good' })
         if (photo.isEmpty() || shape.isEmpty()) throw new Error(tr('The input image from that generation is no longer on this computer.'))
@@ -373,7 +371,7 @@ export function toolHost({ inputDir, outputDir, getEngine, boot, loadTemplates, 
       const graph = backdropPrompt({ kind, cut: cut.file, blurred: blurred ?? undefined, color, text: sent, encoder, seed, width: cut.width, height: cut.height })
       // O desfoque fica na pasta de entrada quando dá certo: o grafo guardado no Histórico o carrega (Abrir no Fluxo roda de novo).
       // Pequeno (até 480 px de lado); só sai quando a geração falha.
-      const made = await run(graph).catch(err => {
+      const made = await run(graph, blurred ? { part: [1, 2] } : {}).catch(err => {
         if (blurred) rmSync(path.join(inputDir, blurred), { force: true })
         throw err
       })
