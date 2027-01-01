@@ -87,6 +87,13 @@ test('outro disco fixo pegou a letra: a reserva nunca é a pasta que falta, e a 
   // Um disco só: o registro desta abertura não pode criar a pasta que falta, e a pergunta continua na próxima.
   const only = chooseHome(home(C), () => [drive(C)], { user: 'Ana', exists: disk([C.root], [C.root, 'Frames-Ana', 'data']) })
   assert.deepEqual([only.home, only.missing, only.fresh, only.found], [path.join(C.root, 'Frames-Ana'), home(C), home(C), ''])
+  // A que falta é a própria, ao lado da Frames de outra conta: a reserva também não pode ser ela.
+  for (const drives of [[drive(C)], [drive(C), drive(E)]]) {
+    const at = drives[drives.length - 1]
+    const mine = path.join(at.root, 'Frames-Ana')
+    const gone = chooseHome(mine, () => drives, { user: 'Ana', exists: disk([C.root], [at.root], [at.root, 'Frames']), locked: dir => dir === home(at) })
+    assert.deepEqual([gone.missing, gone.home], [mine, drives.length > 1 ? home(C) : path.join(C.root, 'Frames-Ana-2')])
+  }
   // A anotada era outra pasta do mesmo disco: a Frames com histórico é oferecida.
   const aside = chooseHome('C:\\Meus\\Frames', () => [drive(C)], { user: 'Ana', exists: disk([C.root], history(C)) })
   assert.deepEqual([aside.home, aside.found], [home(C), home(C)])

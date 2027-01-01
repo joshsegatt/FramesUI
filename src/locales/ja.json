@@ -2575,5 +2575,6 @@
   },
   "Your files may be in another folder": "ファイルは別のフォルダーにあるかもしれません",
   "Use this folder": "このフォルダーを使う",
-  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "画像、モデル、エンジンは {0} にありましたが、今そのフォルダーがありません。{1} に履歴のある FramesUI のフォルダーがあります。ドライブ文字が変わっただけの場合や、フォルダーを移動した場合は、これです。"
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "画像、モデル、エンジンは {0} にありましたが、今そのフォルダーがありません。{1} に履歴のある FramesUI のフォルダーがあります。ドライブ文字が変わっただけの場合や、フォルダーを移動した場合は、これです。",
+  "If it is on a drive that is not connected, connect it and try again.": "接続されていないドライブにある場合は、接続してからもう一度お試しください。"
 }

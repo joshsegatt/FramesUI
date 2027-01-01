@@ -44,8 +44,10 @@ export function chooseHome(saved, drives, { user, exists = existsSync, locked = 
   const closed = new Set(fixed.map(of).filter(dir => exists(dir) && locked(dir)))
   // A reserva nunca é a própria pasta que falta: o app a criaria vazia, e a pergunta sumiria. Num
   // disco só, a reserva leva outro nome, pelo mesmo motivo.
-  const others = fixed.filter(d => path.win32.join(d.root, 'Frames').toLowerCase() !== path.win32.normalize(missing).toLowerCase())
-  const own = (/** @type {string} */ root) => (closed.has(path.join(root, 'Frames')) || (missing && !others.length) ? `Frames-${user}` : 'Frames')
+  const isMissing = (/** @type {string} */ root, /** @type {string} */ name) => path.win32.join(root, name).toLowerCase() === path.win32.normalize(missing).toLowerCase()
+  const names = (/** @type {string} */ root) => ['Frames', `Frames-${user}`, `Frames-${user}-2`].slice(closed.has(path.join(root, 'Frames')) ? 1 : 0)
+  const others = fixed.filter(d => !isMissing(d.root, names(d.root)[0]))
+  const own = (/** @type {string} */ root) => names(root).find(name => !isMissing(root, name)) ?? 'Frames'
   const home = pickHome(others.length ? others : fixed, exists, own)
   const found = missing && exists(path.join(home, 'data', 'frames-history.json')) ? home : ''
   // Nem a letra está lá: a casa continua sendo a anotada, e só uma pasta com histórico (o disco voltou com outra letra) é oferecida.
@@ -63,7 +65,7 @@ export function chooseHome(saved, drives, { user, exists = existsSync, locked = 
  */
 export function folderProblems({ home, lockedOut, removable, missing, found, connected }) {
   const away = missing || (connected ? '' : home)
-  if (away && found) return [{ kind: 'moved', text: tr('Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.', away, found) }]
+  if (away && found) return [{ kind: 'moved', text: tr('Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.', away, found) + ' ' + tr('If it is on a drive that is not connected, connect it and try again.') }]
   if (missing) return [{ kind: 'drive', text: tr('Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.', missing) }]
   if (!connected) return [{ kind: 'drive', text: tr('Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.', home, path.win32.parse(home).root) }]
   if (lockedOut) return [{ kind: 'locked', text: tr('The folder {0} belongs to another Windows account. If it is yours, from before Windows was reinstalled, FramesUI can open it again: Windows will ask for permission. If not, install in a folder of your own.', lockedOut) }]

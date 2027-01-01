@@ -589,7 +589,8 @@ export async function ensureUv(home, log, { preferDownload = false, giveUp } = {
  */
 export async function cloneEngine({ tag, commit, repo }, engine, log, giveUp = 600_000) {
   // Sem isto o git espera para sempre por uma conexão que ficou muda.
-  await run('git', ['-c', 'http.lowSpeedLimit=1', '-c', `http.lowSpeedTime=${Math.round(giveUp / 1000)}`, 'clone', '--progress', '--depth', '1', '--branch', tag, repo, engine], { log })
+  const env = { ...process.env, GIT_HTTP_LOW_SPEED_LIMIT: '1', GIT_HTTP_LOW_SPEED_TIME: String(Math.round(giveUp / 1000)) }
+  await run('git', ['clone', '--progress', '--depth', '1', '--branch', tag, repo, engine], { log, env })
   let head = ''
   // safe.directory: num disco de outro dono (ou sem dono, como o exFAT) o git clona e depois se recusa a ler o que clonou.
   await run('git', ['-c', 'safe.directory=*', '-C', engine, 'rev-parse', 'HEAD'], { log: line => (head = /^[0-9a-f]{40}$/.exec(line.trim())?.[0] ?? head) }).catch(() => {})
