@@ -275,7 +275,7 @@ const [BELOW, DOWN, BACK] = [16, 0.3, 0.6]
 const [NEAR, LIFT] = [6, 8]
 /**
  * A trilha num filme com vídeos da pessoa: toca como é, desce para baixo da voz enquanto cada um deles aparece e volta depois. Vídeo sem
- * som não mexe nela. @param {Pcm} song @param {{ pcm: Pcm, at: number, seconds: number }[]} voices
+ * som não mexe nela. @param {Pcm} song @param {{ pcm: Pcm, from?: number, at: number, seconds: number }[]} voices from e seconds: o pedaço do vídeo que está no filme
  * @param {number} seconds o filme @returns {Pcm}
  */
 export function songUnder(song, voices, seconds) {
@@ -286,7 +286,7 @@ export function songUnder(song, voices, seconds) {
   const said = [new Float32Array(total), new Float32Array(total)]
   for (const v of voices) {
     const at = Math.round(v.at * RATE)
-    const lanes = stereo(v.pcm).channels.map(x => x.subarray(0, Math.round(v.seconds * RATE)))
+    const lanes = stereo(v.pcm).channels.map(x => x.subarray(Math.round((v.from ?? 0) * RATE), Math.round(((v.from ?? 0) + v.seconds) * RATE)))
     const loud = loudness({ rate: RATE, channels: lanes })
     if (!Number.isFinite(loud)) continue
     const up = Number.isFinite(level) ? Math.min(LIFT, Math.max(0, level - NEAR - loud)) : 0

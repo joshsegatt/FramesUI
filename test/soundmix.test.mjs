@@ -145,6 +145,11 @@ test('a trilha desce para baixo da voz do vídeo da pessoa e volta; o vídeo mud
   const low = songUnder(song, [{ pcm: pcm(3, tone(1000, 0.02)), at: 4, seconds: 3 }], 12)
   assert.ok(Math.abs(dB(part(low, 1000, 4.5, 6.5) / 0.02) - 8) < 0.2)
   assert.ok(dB(part(low, 1000, 4.5, 6.5) / part(low, 300, 4.5, 6.5)) > 14)
+  // Um pedaço do vídeo: só a voz dele, e nada quando o som acaba antes.
+  const late = pcm(6, t => tone(t < 3 ? 2000 : 1000, 0.2)(t))
+  const piece = songUnder(song, [{ pcm: late, from: 3, at: 4, seconds: 3 }], 12)
+  assert.ok(Math.abs(part(piece, 1000, 4.5, 6.5) - 0.2) < 0.003 && part(piece, 2000, 4.5, 6.5) < 0.002)
+  assert.deepEqual(songUnder(song, [{ pcm: voice, from: 5, at: 4, seconds: 3 }], 12), songUnder(song, [], 12))
   // Mudo, mais curto que o plano, música curta e vídeo maior que o filme.
   assert.deepEqual(songUnder(song, [{ pcm: pcm(3, () => 0), at: 4, seconds: 3 }], 12), songUnder(song, [], 12))
   const odd = songUnder(pcm(2, tone(300, 0.3), 44100), [{ pcm: { rate: 44100, channels: [new Float32Array(44100).fill(0.9)] }, at: 1, seconds: 3 }, { pcm: voice, at: 5, seconds: 9 }], 6)

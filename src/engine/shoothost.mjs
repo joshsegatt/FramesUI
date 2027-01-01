@@ -388,9 +388,10 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
       return decodeFlac(got.outputs[0].bytes)
     }
     const music = await hear(song.audio, song.start, seconds)
-    /** @type {{ pcm: import('./flac.mjs').Pcm, at: number, seconds: number }[]} */
+    /** @type {Parameters<typeof songUnder>[1]} */
     const voices = []
-    for (const f of own) voices.push({ pcm: await hear(`${f.file} [output]`, f.trim?.[0] ?? 0, f.picture), at: f.at, seconds: f.picture })
+    // Desde o começo do vídeo, e o corte é feito aqui: o motor dá erro quando o som acaba antes do pedaço que ficou.
+    for (const f of own) voices.push({ pcm: await hear(`${f.file} [output]`, 0, (f.trim?.[0] ?? 0) + f.picture), from: f.trim?.[0] ?? 0, at: f.at, seconds: f.picture })
     return { pcm: songUnder(music, voices, seconds), seconds: spent, runs: done }
   }
   /** O som pronto, na pasta de entrada do motor. Quem chama apaga. @param {import('./flac.mjs').Pcm} pcm */
