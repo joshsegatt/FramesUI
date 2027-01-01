@@ -2748,5 +2748,5 @@
   "The photo of the product goes along too.": "Фото товара тоже отправляется.",
   "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Запрос принят, но ещё не сохранён на этом компьютере: не закрывайте FramesUI.",
   "Lower the song for the sound of this video": "Приглушать музыку ради звука этого видео",
-  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.": "Если выключить, музыка играет поверх этого плана, а звук видео не попадает в фильм. Подходит, когда слышны только ветер или шум улицы."
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.": "Если выключить, музыка играет поверх этого плана, а звук видео не попадает в фильм. Подходит, когда слышны только ветер или шум улицы. Видео почти без звука музыку не приглушает."
 }

@@ -2589,5 +2589,5 @@
   "The photo of the product goes along too.": "商品の写真も一緒に送られます。",
   "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "受け付けられましたが、まだこのパソコンに保存できていません。FramesUI を開いたままにしてください。",
   "Lower the song for the sound of this video": "この動画の音に合わせて曲を小さくする",
-  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.": "オフにすると、このショットでは曲がそのまま流れ、動画の音は入りません。風や街の騒音だけの動画に向いています。"
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.": "オフにすると、このショットでは曲がそのまま流れ、動画の音は入りません。風や街の騒音だけの動画に向いています。音がほとんどない動画では、曲は小さくなりません。"
 }

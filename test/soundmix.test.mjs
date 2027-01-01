@@ -172,11 +172,14 @@ test('a trilha e os vídeos da pessoa: sala quieta, virada da música, dois víd
   const grows = pcm(16, t => tone(300, t > 4 && t < 8 ? 0.3 : 0.05)(t))
   const under = left(songUnder(grows, [{ pcm: voice, at: 4, seconds: 4 }], 16), 4)
   assert.ok(Math.abs(loudness(voice) - level(under, 5, 7) - 16) < 1, `${loudness(voice) - level(under, 5, 7)} dB`)
-  // Um segundo entre dois vídeos: ela não sobe para descer logo; com três, sobe.
+  // Alta só no último segundo da fala: a média do trecho não veria.
+  const late = pcm(16, t => tone(300, t > 7 && t < 8 ? 0.3 : 0.03)(t))
+  assert.ok(loudness(voice) - level(left(songUnder(late, [{ pcm: voice, at: 4, seconds: 4 }], 16), 4), 7, 8) > 12)
+  // Um segundo entre dois vídeos: ela sobe só em parte, para descer logo; com três, sobe inteira.
   const soft = pcm(16, tone(300, 0.1))
   const near = envelope(left(songUnder(soft, [{ pcm: voice, at: 2, seconds: 4 }, { pcm: voice, at: 7, seconds: 4 }], 16), 2, 7), 0.05)
   const far = envelope(left(songUnder(soft, [{ pcm: voice, at: 2, seconds: 4 }, { pcm: voice, at: 9, seconds: 4 }], 16), 2, 9), 0.05)
-  assert.ok(Math.max(...near.slice(122, 138)) < near[80] * 1.3 && far[150] > far[80] * 3)
+  assert.ok(Math.max(...near.slice(122, 138)) < far[150] * 0.35 && near[131] > near[80] * 1.3 && far[150] > far[80] * 3)
   // A que acaba antes do filme some aos poucos.
   const short = envelope(songUnder(pcm(6, tone(300, 0.3)), [{ pcm: voice, at: 8, seconds: 4 }], 16), 0.05)
   assert.ok(short[119] < short[60] * 0.1 && Math.abs(short[100] - short[60]) < short[60] * 0.05)

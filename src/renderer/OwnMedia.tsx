@@ -65,7 +65,7 @@ export function OwnMedia({ doc, i, busy, makesSound, change, use, onError }: Pro
             <input type="checkbox" checked={!isCovered(doc, file)} disabled={busy} onChange={e => change(d => withCovered(d, file, !e.target.checked))} />
             <span>
               {tr('Lower the song for the sound of this video')}
-              <small>{tr('When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.')}</small>
+              <small>{tr('When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.')}</small>
             </span>
           </label>
         )}

@@ -299,8 +299,10 @@ const [BELOW, DOWN, BACK] = [16, 0.3, 0.6]
 const [NEAR, LIFT] = [6, 8]
 /** Abaixo disto (LUFS) não há fala: é o chiado do microfone numa sala quieta, que apagaria a música e ainda subiria. */
 const QUIET = -50
-/** Entre dois vídeos mais perto que isto, em segundos, a música fica embaixo: subir e descer logo soa como um soluço. */
-const CLOSE = 1.5
+/** Entre dois vídeos mais perto que CLOSE segundos, a música sobe só até HALF dB: inteira, soa como um soluço; embaixo, fica um buraco. */
+const [CLOSE, HALF] = [1.5, -12]
+/** O segundo mais alto da música sob a voz conta com este desconto, em dB: a média do trecho esconde a parte forte que só pega uma ponta dele. */
+const PEAK = 3
 /** Como a música mais curta que o filme termina, em segundos. */
 const ENDS = 0.6
 /**
@@ -329,7 +331,9 @@ export function songUnder(song, voices, seconds) {
     for (let c = 0; c < 2; c++) for (let i = 0; i < n && at + i < total; i++) said[c][at + i] += lanes[c][i] * amp(up) * Math.min(1, i / 200, (n - i) / 200)
     const end = at + Math.round(v.seconds * RATE)
     // A música deste trecho, e não a do filme inteiro: numa virada ela cobriria a voz, e numa parte calma sumiria à toa.
-    const here = loudness({ rate: RATE, channels: music.map(x => x.subarray(at, end)) })
+    const heard = (/** @type {number} */ a, /** @type {number} */ b) => loudness({ rate: RATE, channels: music.map(x => x.subarray(a, b)) })
+    let here = heard(at, end)
+    for (let i = at; i < end; i += RATE / 2) here = Math.max(here, heard(i, Math.min(end, i + RATE)) - PEAK)
     const by = Number.isFinite(level) ? Math.min(0, loud + up - BELOW - (Number.isFinite(here) ? here : level)) : 0
     falls.push({ at, end, by })
     for (let i = Math.max(0, at - DOWN * RATE); i < Math.min(total, end + BACK * RATE); i++) fall[i] = Math.min(fall[i], by * Math.min(1, Math.max(0, i < at ? 1 - (at - i) / (DOWN * RATE) : i < end ? 1 : 1 - (i - end) / (BACK * RATE))))
@@ -337,7 +341,10 @@ export function songUnder(song, voices, seconds) {
   falls.sort((a, b) => a.at - b.at)
   for (const [k, b] of falls.entries()) {
     const a = falls[k - 1]
-    if (a && b.at - a.end < CLOSE * RATE) for (let i = a.end; i < Math.min(total, b.at); i++) fall[i] = Math.min(fall[i], a.by + ((b.by - a.by) * (i - a.end)) / (b.at - a.end))
+    if (a && b.at - a.end < CLOSE * RATE) {
+      const top = Math.max(HALF, a.by, b.by)
+      for (let i = a.end; i < Math.min(total, b.at); i++) fall[i] = Math.min(fall[i], a.by + (top - a.by) * Math.min(1, (i - a.end) / (BACK * RATE)), b.by + (top - b.by) * Math.min(1, (b.at - i) / (DOWN * RATE)))
+    }
   }
   const mix = said.map((x, c) => x.map((v, i) => v + (music[c][i] ?? 0) * amp(fall[i])))
   return { rate: RATE, channels: limit(mix, amp(-1)) }

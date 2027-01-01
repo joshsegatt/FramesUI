@@ -2642,5 +2642,5 @@
   "The photo of the product goes along too.": "La photo du produit est envoyée aussi.",
   "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Acceptée, mais pas encore enregistrée sur cet ordinateur : laissez FramesUI ouvert.",
   "Lower the song for the sound of this video": "Baisser la musique pour le son de cette vidéo",
-  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.": "Si c’est désactivé, la musique couvre ce plan et le son de la vidéo n’entre pas. Utile quand on n’entend que du vent ou la rue."
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise. A video with almost no sound never lowers the song.": "Si c’est désactivé, la musique couvre ce plan et le son de la vidéo n’entre pas. Utile quand on n’entend que du vent ou la rue. Une vidéo presque sans son ne baisse jamais la musique."
 }
