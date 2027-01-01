@@ -82,6 +82,7 @@ const PHASE = { installing: msg('Installing the engine'), updating: msg('Updatin
 /** Antes da primeira instalação, o que pode estar errado; com mais de um, o título é o do primeiro desta ordem. */
 const SETUP_TITLE: Record<SetupProblem, string> = {
   drive: msg('The drive with your files is not connected'),
+  moved: msg('Your files may be in another folder'),
   disk: msg('Not enough space to install'),
   locked: msg('Is this folder yours?'),
   folder: msg('A FramesUI folder was left aside'),
@@ -2194,7 +2195,8 @@ export function App() {
               {preflight.some(p => p.kind === 'locked') && <button className="btn" onClick={() => void window.api.dataFolder('take').catch(err => setBootError(message(err)))}>{tr('The folder is mine')}</button>}
               {preflight.some(p => !['gpu', 'locked', 'folder'].includes(p.kind)) && <button className="btn" onClick={() => start()}>{tr('Try again')}</button>}
               {preflight.some(p => p.kind === 'drive') && <button className="btn" onClick={() => void window.api.dataFolder('forget').catch(err => setBootError(message(err)))}>{tr('Start on another drive')}</button>}
-              {!preflight.some(p => p.kind === 'disk' || p.kind === 'drive') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
+              {preflight.some(p => p.kind === 'moved') && <button className="btn" onClick={() => void window.api.dataFolder('forget').catch(err => setBootError(message(err)))}>{tr('Use this folder')}</button>}
+              {!preflight.some(p => p.kind === 'disk' || p.kind === 'drive' || p.kind === 'moved') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
             </div>
           </div>
         ) : !boot ? (

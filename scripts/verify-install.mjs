@@ -75,7 +75,7 @@ try {
     clean()
 
     // A pasta de dados (datahome.mjs): o disco desligado, a de outra conta do Windows e a de um pendrive.
-    const FOLDER = { missing: ['The drive with your files is not connected', 'E:\\Frames', 2], drive: ['The drive with your files is not connected', 'E:\\Frames', 2], locked: ['Is this folder yours?', 'D:\\Frames', 2], folder: ['A FramesUI folder was left aside', 'F:\\Frames', 1] }
+    const FOLDER = { missing: ['The drive with your files is not connected', 'E:\\Frames', 2], moved: ['Your files may be in another folder', 'G:\\Frames', 2], drive: ['The drive with your files is not connected', 'E:\\Frames', 2], locked: ['Is this folder yours?', 'D:\\Frames', 2], folder: ['A FramesUI folder was left aside', 'F:\\Frames', 1] }
     for (const [problem, [title, where, buttons]] of Object.entries(FOLDER)) {
       process.env.FRAMES_TEST_PREFLIGHT = problem
       app = await launch()

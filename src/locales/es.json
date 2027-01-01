@@ -2625,5 +2625,8 @@
   "{0} references off": {
     "one": "{0} referencia inactiva",
     "other": "{0} referencias inactivas"
-  }
+  },
+  "Your files may be in another folder": "Puede que tus archivos estén en otra carpeta",
+  "Use this folder": "Usar esta carpeta",
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Tus imágenes, modelos y motor estaban en {0}, y esa carpeta no está ahora. Hay una carpeta de FramesUI con un historial en {1}: si el disco solo cambió de letra, o moviste la carpeta, es esta."
 }

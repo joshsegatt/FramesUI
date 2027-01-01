@@ -2625,5 +2625,8 @@
   "{0} references off": {
     "one": "{0} referência desligada",
     "other": "{0} referências desligadas"
-  }
+  },
+  "Your files may be in another folder": "Seus arquivos podem estar em outra pasta",
+  "Use this folder": "Usar esta pasta",
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Suas imagens, modelos e motor estavam em {0}, e essa pasta não está lá agora. Há uma pasta do FramesUI com um Histórico em {1}: se o disco só mudou de letra, ou você moveu a pasta, é esta."
 }

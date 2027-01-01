@@ -471,7 +471,11 @@ function boot() {
     }
     if (!engine) throw new Error(tr('The engine did not start.'))
     started = true
-    markStarted(home)
+    try {
+      markStarted(home)
+    } catch (err) {
+      log(`The engine start was not noted: ${err instanceof Error ? err.message : err}`) // o motor está ligado: fica para a próxima vez
+    }
     if (RESERVE) installAside()
     const device = (await (await fetch(`${engine.url}/system_stats`)).json()).devices?.[0]
     const card = simulatedCard(Math.round((device?.vram_total ?? 0) / 2 ** 30), process.env.FRAMES_VRAM_GB)
@@ -550,9 +554,9 @@ setInterval(() => {
 // Antes da primeira instalação: falta de espaço e placa sem suporte, antes de baixar os ~10 GB.
 // Só na instalação do zero: numa troca de versão do motor a antiga segue funcionando, e bloquear o app seria pior.
 action('frames:preflight', { name: 'setup.preflight', description: 'Check disk space and graphics card before the first engine install.', risk: 'read', input: obj() }, () => {
-  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver|drive|missing|locked|folder finge o problema (as mensagens são as reais).
+  // Para provar a tela sem um PC limpo: FRAMES_TEST_PREFLIGHT=disk|gpu|driver|drive|missing|moved|locked|folder finge o problema (as mensagens são as reais).
   const test = process.env.FRAMES_TEST_PREFLIGHT
-  if (test === 'missing' || test === 'drive' || test === 'locked' || test === 'folder') return folderProblems({ home: 'E:\\Frames', connected: test !== 'drive', lockedOut: test === 'locked' ? 'D:\\Frames' : '', removable: 'F:\\Frames', missing: test === 'missing' ? 'E:\\Frames' : '' })
+  if (test === 'missing' || test === 'moved' || test === 'drive' || test === 'locked' || test === 'folder') return folderProblems({ home: 'E:\\Frames', connected: test !== 'drive', lockedOut: test === 'locked' ? 'D:\\Frames' : '', removable: 'F:\\Frames', missing: test === 'missing' || test === 'moved' ? 'E:\\Frames' : '', found: test === 'moved' ? 'G:\\Frames' : '' })
   if (test) return checkSetup({ freeBytes: test === 'disk' ? 12 * 2 ** 30 : 200 * 2 ** 30, drive: 'C:\\', gpus: test === 'gpu' ? ['Intel(R) UHD Graphics 770'] : ['NVIDIA GeForce RTX 4060'], driver: test === 'driver' ? '566.36' : '' })
   // A pasta voltou (o disco foi ligado): o app já abriu sem ela, com o histórico e os ajustes vazios, então abre de novo.
   if (place.isBack()) {
@@ -561,7 +565,7 @@ action('frames:preflight', { name: 'setup.preflight', description: 'Check disk s
     return new Promise(() => {})
   }
   const problems = place.problems()
-  if (problems.some(p => p.kind === 'drive')) return problems
+  if (problems.some(p => p.kind === 'drive' || p.kind === 'moved')) return problems
   if (installPlan(home) !== 'fresh') return []
   return [...problems, ...preflight(home)]
 })

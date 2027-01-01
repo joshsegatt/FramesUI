@@ -84,8 +84,8 @@ export function autoEngine(home) {
  */
 export const framesUsable = home => complete(home, 'frames') && !switchFailed(home)
 
-/** Há um ComfyUI completo, em qualquer versão: serve de reserva (o app não o atualiza). @param {string} home */
-export const comfyUsable = home => complete(home, 'comfy')
+/** Há um ComfyUI que liga, em qualquer versão: serve de reserva (o app não o atualiza nem conserta, então sem o Python ele não serve). @param {string} home */
+export const comfyUsable = home => complete(home, 'comfy') && pythonThere(enginePaths(home, 'comfy').python)
 
 /** O motor terminou de instalar numa versão (o marcador do fim da instalação bate com o código). @param {string} home @param {EngineKind} kind */
 function complete(home, kind) {
@@ -682,13 +682,13 @@ export async function install({ home = framesHome(), log = console.log, step = /
   // Troca de versão: a nova é preparada à parte; a atual segue funcionando até a nova estar completa.
   const target = plan === 'upgrade' ? `${engine}.next` : engine
   const staged = plan === 'upgrade' && stagedReady(engine, kind)
-  if (plan === 'upgrade' && !staged) {
-    log(`Updating ${name} from ${engineVersion(engine, kind)} to ${tag}`)
-    rmSync(target, { recursive: true, force: true })
-  }
   // Com um motor que funciona, um minuto sem internet basta para ficar nele; sem nenhum, vale esperar.
   const giveUp = plan === 'upgrade' ? 60_000 : undefined
   try {
+    if (plan === 'upgrade' && !staged) {
+      log(`Updating ${name} from ${engineVersion(engine, kind)} to ${tag}`)
+      rmSync(target, { recursive: true, force: true })
+    }
     if (halfCloned(target, kind)) rmSync(target, { recursive: true, force: true })
     if (!existsSync(path.join(target, 'main.py'))) {
       if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
@@ -701,7 +701,9 @@ export async function install({ home = framesHome(), log = console.log, step = /
   } catch (err) {
     // Trocando de versão sem internet ou sem espaço: a de antes continua servindo, e uma próxima abertura tenta de novo.
     if (plan !== 'upgrade' || !isWhole(home, kind) || !pythonThere(python)) throw err
-    rmSync(target, { recursive: true, force: true }) // o pedaço que veio ocupa GB; o que já baixou continua no cache
+    try {
+      rmSync(target, { recursive: true, force: true }) // o pedaço que veio ocupa GB; o que já baixou continua no cache
+    } catch { /* preso por outro programa: sai na próxima tentativa */ }
     return log(`${name} ${tag} could not be installed; staying on ${engineVersion(engine, kind)} for now. ${err instanceof Error ? err.message : err}`)
   }
   if (plan === 'upgrade') {
