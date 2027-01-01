@@ -1,6 +1,7 @@
 import { PushPinIcon } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { FlowEditor } from './flow/FlowEditor'
+import { readFlowFile } from './flow/import.mjs'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
 import { enterStudio, openFilm, serveAgents } from './film'
@@ -84,6 +85,7 @@ const PHASE = { installing: msg('Installing the engine'), updating: msg('Updatin
 /** Antes da primeira instalação, o que pode estar errado; com mais de um, o título é o do primeiro desta ordem. */
 const SETUP_TITLE: Record<SetupProblem, string> = {
   drive: msg('The drive with your files is not connected'),
+  moved: msg('Your files may be in another folder'),
   disk: msg('Not enough space to install'),
   locked: msg('Is this folder yours?'),
   folder: msg('A FramesUI folder was left aside'),
@@ -1471,8 +1473,18 @@ export function App() {
       setAlarm(message(err))
     }
   }
+  const openFlowFile = async (file: File) => {
+    try {
+      setIncoming({ key: Date.now(), name: file.name.replace(/\.\w+$/, ''), json: readFlowFile(file.name, new Uint8Array(await file.arrayBuffer())) })
+      go('flow')
+    } catch (err) {
+      setError(message(err))
+    }
+  }
   const takePhoto = (file: File | undefined) => {
-    if (!file || !dropText) return
+    if (!file) return
+    if (boot && /\.(json|frames)$/i.test(file.name)) return void openFlowFile(file)
+    if (!dropText) return
     if (view === 'agent') return void photoForAgent(file)
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
@@ -2048,7 +2060,9 @@ export function App() {
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
       onPointerMove={() => (ownDrag.current = false)}
       onDragOver={e => {
-        if (ownDrag.current || !dropText || !e.dataTransfer.types.includes('Files')) return
+        // Um arquivo de fluxo serve em toda página. Antes de soltar só se sabe o tipo, e o .frames não tem nenhum.
+        const flow = boot && view !== 'flow' && [...e.dataTransfer.items].some(i => i.kind === 'file' && ['', 'application/json'].includes(i.type))
+        if (ownDrag.current || !(dropText || flow) || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDragging(true)
       }}
@@ -2203,7 +2217,8 @@ export function App() {
               {preflight.some(p => p.kind === 'locked') && <button className="btn" onClick={() => void window.api.dataFolder('take').catch(err => setBootError(message(err)))}>{tr('The folder is mine')}</button>}
               {preflight.some(p => !['gpu', 'locked', 'folder'].includes(p.kind)) && <button className="btn" onClick={() => start()}>{tr('Try again')}</button>}
               {preflight.some(p => p.kind === 'drive') && <button className="btn" onClick={() => void window.api.dataFolder('forget').catch(err => setBootError(message(err)))}>{tr('Start on another drive')}</button>}
-              {!preflight.some(p => p.kind === 'disk' || p.kind === 'drive') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
+              {preflight.some(p => p.kind === 'moved') && <button className="btn" onClick={() => void window.api.dataFolder('forget').catch(err => setBootError(message(err)))}>{tr('Use this folder')}</button>}
+              {!preflight.some(p => p.kind === 'disk' || p.kind === 'drive' || p.kind === 'moved') && <button className="btn" onClick={() => start(true)}>{tr('Install anyway')}</button>}
             </div>
           </div>
         ) : !boot ? (

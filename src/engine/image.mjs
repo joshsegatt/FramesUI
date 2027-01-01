@@ -286,6 +286,9 @@ export function samplerModel(prompt) {
   return node && isLink(node.inputs.model) ? node : null
 }
 
+/** Chave que manda a descrição para um modelo de texto reescrever; o lado on_false é o texto como foi escrito. @param {Prompt} prompt @param {any} n */
+export const isRewrite = (prompt, n) => n?.class_type === 'ComfySwitchNode' && isLink(n.inputs.on_true) && !!prompt[n.inputs.on_true[0]]?.class_type.startsWith('TextGenerate')
+
 /**
  * Põe um valor num campo; se o campo vem ligado a um nó de valor (PrimitiveInt, PrimitiveStringMultiline...), muda o valor lá.
  * Texto montado por StringConcatenate: o texto do usuário é a segunda parte (a primeira é a instrução fixa do modelo).
@@ -300,6 +303,7 @@ export function put(prompt, inputs, key, value, cut = false) {
   if (src && 'value' in src.inputs) return put(prompt, src.inputs, 'value', value, cut)
   if (src?.class_type === 'StringConcatenate') return put(prompt, src.inputs, 'string_b', value, cut)
   if (cut) return (inputs[key] = value), true
+  if (isRewrite(prompt, src)) return put(prompt, src.inputs, 'on_false', value)
   return false
 }
 

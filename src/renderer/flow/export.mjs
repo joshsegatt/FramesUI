@@ -27,7 +27,8 @@ function widgetValues(inputs, values, random = [], step = {}) {
         continue
       }
       if (input.widget) {
-        out.push((input.computed ? undefined : values[input.name]) ?? input.widget.default)
+        const value = (input.computed ? undefined : values[input.name]) ?? input.widget.default
+        out.push(input.rows ? Number(value) : value)
         if (input.widget.control) out.push(!random.includes(input.name) ? 'fixed' : !step[input.name] ? 'randomize' : step[input.name] > 0 ? 'increment' : 'decrement')
       }
       if (input.dynamic) walk(input.dynamic[String(values[input.name] ?? input.widget?.default)] ?? [])

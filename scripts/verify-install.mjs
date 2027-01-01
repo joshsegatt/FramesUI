@@ -4,7 +4,7 @@
 //    quatro passos, e a cena entra na moldura do Início;
 // 2. a tela, com os passos mandados pelo canal de verdade e o motor segurado: download, internet parada, gravação no disco, atualização, o
 //    fim medido contra a moldura, os 8 idiomas em três tamanhos sem nada se bater, sem WebGL e com movimento reduzido.
-// 0. o aviso de driver da NVIDIA velho e os três da pasta de dados, antes de baixar qualquer coisa: a mensagem e os botões, nos 8 idiomas na
+// 0. o aviso de driver da NVIDIA velho e os quatro da pasta de dados, antes de baixar qualquer coisa: a mensagem e os botões, nos 8 idiomas na
 //    janela mínima.
 // Uso: npm run verify:install [-- --only aviso|real|tela] [-- --download]
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -75,7 +75,7 @@ try {
     clean()
 
     // A pasta de dados (datahome.mjs): o disco desligado, a de outra conta do Windows e a de um pendrive.
-    const FOLDER = { drive: ['The drive with your files is not connected', 'E:\\Frames', 2], locked: ['Is this folder yours?', 'D:\\Frames', 2], folder: ['A FramesUI folder was left aside', 'F:\\Frames', 1] }
+    const FOLDER = { missing: ['The drive with your files is not connected', 'E:\\Frames', 2], moved: ['Your files may be in another folder', 'G:\\Frames', 2], drive: ['The drive with your files is not connected', 'E:\\Frames', 2], locked: ['Is this folder yours?', 'D:\\Frames', 2], folder: ['A FramesUI folder was left aside', 'F:\\Frames', 1] }
     for (const [problem, [title, where, buttons]] of Object.entries(FOLDER)) {
       process.env.FRAMES_TEST_PREFLIGHT = problem
       app = await launch()

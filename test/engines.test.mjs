@@ -111,6 +111,12 @@ test('a troca (fase 5): PC novo vai direto ao Frames Engine; quem veio do ComfyU
   )
   assert.deepEqual(at(h => (frames(h), markSwitchFailed(h))), { kind: 'frames', aside: false }, 'sem ComfyUI para voltar: segue no Frames Engine (o erro aparece)')
 
+  assert.deepEqual(
+    at(h => (comfy(h), writeFileSync(path.join(enginePaths(h, 'comfy').engine, '.venv', 'pyvenv.cfg'), 'home = C:\\sumiu\\python\n'))),
+    { kind: 'frames', aside: true },
+    'Windows reinstalado, o Python do ComfyUI não está mais lá: ele não é consertado, então instala o Frames Engine',
+  )
+
   // Atualização do próprio Frames Engine: o caminho de sempre (held) continua valendo.
   assert.deepEqual(
     at(h => (comfy(h), frames(h, 'v1.0.0'), writeFileSync(`${enginePaths(h, 'frames').engine}.failed-version`, F))),

@@ -8,6 +8,7 @@ import { inEnglish, tr } from '../i18n.mjs'
 import { bool, list, obj, str } from './actions.mjs'
 import { graphOf, markCleared } from './history.mjs'
 import { inputsIn, usedIn } from './inputs.mjs'
+import { keepNumbers } from './names.mjs'
 import { restoreFiles } from './recycle.mjs'
 
 /** @typedef {import('./history.mjs').Entry} Entry */
@@ -97,6 +98,7 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
     const name = path.basename(String(file))
     const entry = readHistory().find(e => e.file === name)
     if (!entry) throw new Error(tr('That result is no longer in the history.'))
+    keepNumbers(path.dirname(outputFile(name)), [name])
     await toTrash(outputFile(name))
     noteBinned(entry, false)
     const list = readHistory()
@@ -118,9 +120,10 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
       /** @type {string[]} */
       const removed = []
       let kept = 0
-      for (const file of new Set(files.map((/** @type {string} */ f) => path.basename(f)))) {
-        const entry = known.get(file)
-        if (!entry) continue // já saiu do histórico
+      const wanted = [...new Set(files.map((/** @type {string} */ f) => path.basename(f)))].filter(f => known.has(f)) // os outros já saíram do histórico
+      if (wanted.length) keepNumbers(path.dirname(outputFile(wanted[0])), wanted)
+      for (const file of wanted) {
+        const entry = /** @type {Entry} */ (known.get(file))
         try {
           await toTrash(outputFile(file))
         } catch (err) {
@@ -151,7 +154,7 @@ export function trashHost({ data, inputDir, jobs, historyFile, readHistory, writ
     { name: 'history.trash-undo', description: 'Bring results just deleted back from the Recycle Bin to the history.', risk: 'create', ui: true, args: ['...'], input: obj({ files: list(str(300), 100_000) }, ['files']) },
     async ({ files }) => {
       await taking // uma foto a caminho da Lixeira precisa chegar lá para voltar
-      // O motor pode ter dado o mesmo nome a um resultado novo: o apagado fica na Lixeira, nunca por cima.
+      // Um arquivo com o mesmo nome já está lá: o apagado fica na Lixeira, nunca por cima.
       const wanted = [...new Set(files.map((/** @type {string} */ f) => path.basename(f)))].flatMap(f => binnedEntries.get(f) ?? []).filter(b => !existsSync(outputFile(b.entry.file)))
       const back = restoreFiles(wanted.flatMap(b => [outputFile(b.entry.file), ...(b.copy && b.entry.saved ? [b.entry.saved] : [])]))
       const entries = wanted.filter(b => back.has(outputFile(b.entry.file))).map(b => b.entry)

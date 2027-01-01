@@ -51,10 +51,14 @@ try {
     await sleep(200)
     return js(`[...document.querySelectorAll('.palette li b')].map(b => b.innerText)`)
   }
-  const key = async (/** @type {string} */ k, code = k, vk = 0) => {
-    for (const type of ['rawKeyDown', 'keyUp']) await app.cdp('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk })
+  const key = async (/** @type {string} */ k, code = k, vk = 0, modifiers = 0) => {
+    for (const type of ['rawKeyDown', 'keyUp']) await app.cdp('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, modifiers })
     await sleep(200)
   }
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  // As abas da rodada anterior ficam no perfil da prova, e com 12 abertas o app não abre outra.
+  await js(`Object.keys(localStorage).filter(k => k.startsWith('frames.flow')).forEach(k => localStorage.removeItem(k)); location.reload()`)
+  await sleep(1500)
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
   await speak('pt-BR')
 
@@ -168,7 +172,13 @@ try {
   steps.widgets_values[k] = 'increment'
   steps.widgets_values[k - 1] = 40
   const seedOf = `document.querySelector('.react-flow__node[data-id="${steps.id}"] .fnode-seed input').value`
-  await drop('soma um.json', doc)
+  // Em qualquer página, também nas que não recebem foto: o arquivo de fluxo abre no editor.
+  await js(`document.querySelector('.nav-item:has([data-icon=history])').click()`)
+  await waitFor('Histórico', `!document.querySelector('.flow')?.offsetParent`, 10)
+  for (const type of ['dragover', 'drop']) {
+    await js(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify(doc))}], 'soma um.json', { type: 'application/json' })); document.querySelector('.app').dispatchEvent(new DragEvent('${type}', { bubbles: true, cancelable: true, dataTransfer: dt })) })()`)
+    await sleep(200)
+  }
   await waitFor('fluxo da seed', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('soma um') && ${seedOf} === '40'`, 15)
   await js(`(() => { const i = document.querySelector('.flow-times input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '3'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await sleep(200)
@@ -218,6 +228,29 @@ try {
   await waitFor('recusa', `document.body.innerText.includes('Nada foi enviado') && document.querySelector('.react-flow__node[data-id="1"] .fnode')?.dataset.status === 'error'`, 20)
   await app.shot('nos-pago')
   fail(asked().length === sent, 'O fluxo com um nó pago chegou ao motor.')
+
+  // ---- Nó que o motor não tem, longe da vista: o motivo certo, e o nó à vista
+  await drop('falta-no.json', { nodes: [
+    { id: 1, type: 'NoDeFora', pos: [6000, 4000], size: [300, 100], inputs: [], outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }], widgets_values: [] },
+    { id: 2, type: 'SaveImage', pos: [0, 0], size: [300, 300], inputs: [{ name: 'images', type: 'IMAGE', link: 1 }], outputs: [], widgets_values: ['x'] },
+  ], links: [[1, 1, 0, 2, 0, 'IMAGE']], version: 0.4 })
+  await waitFor('o fluxo com o nó que falta', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('falta-no')`, 10)
+  await sleep(500)
+  await key('Enter', 'Enter', 13, 2)
+  await waitFor('o motivo', `/NoDeFora/.test(document.querySelector('.flow-note')?.innerText ?? '') && !/entradas faltando/.test(document.querySelector('.flow-note').innerText)`, 10)
+  await sleep(500)
+  const lost = await js(`(r => r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(document.querySelector('.react-flow__node[data-id="1"]')?.getBoundingClientRect())`)
+  await app.shot('nos-falta')
+  fail(lost, 'O nó com erro ficou fora da vista.')
+
+  // ---- Fluxo solto no Início abre no editor, não vira "imagem inválida"
+  await js(`document.querySelector('.side .nav-item:has([data-icon=home])').click()`)
+  await waitFor('Início', `!!document.querySelector('.composer textarea')`, 10)
+  await js(`(async () => {
+    const dt = new DataTransfer(); dt.items.add(new File([JSON.stringify({ 1: { class_type: 'EmptyLatentImage', inputs: {} } })], 'do-inicio.json', { type: 'application/json' }))
+    for (const type of ['dragover', 'drop']) { document.querySelector('.composer textarea').dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 200)) }
+  })()`)
+  await waitFor('o fluxo solto no Início', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('do-inicio')`, 15)
 
   // ---- Ctrl+Enter segurado põe um pedido só na fila
   await drop('segurar.json', read('test/fixtures/comfy/image_sdxl_simple.json'))
