@@ -102,6 +102,8 @@ test('quem aparece continua em cena: a autorização segue a foto pelas ferramen
     assert.equal(from({ tool, parent: 'apagada.png' }), true, 'sem saber, pergunta')
   }
   assert.equal(from({ tool: 'edit' }), true, 'foto aberta do PC')
+  list['volta.png'] = { tool: 'edit', parent: 'volta.png' }
+  assert.equal(from(list['volta.png']), true, 'cadeia que dá a volta também não diz de onde veio')
   assert.equal(from({}), false)
   assert.equal(from({ tool: 'cloud' }), false)
 })

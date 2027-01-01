@@ -95,6 +95,16 @@ test('diagnóstico sem o que a pessoa pediu nem os caminhos dela; os da pasta de
   assert.match(out[7], /C:\\Windows\\System32\\nvml\.dll, C:\\Program Files\\NVIDIA\\smi\.exe, ~\\AppData\\Local\\uv\\x\.whl$/)
   assert.equal(out[8], log[8])
   assert.match(out[10], /scandir '<path>' again$/)
+  // Apóstrofo seguido de espaço ou número dentro do nome não é o fim dele; aspas de outra coisa depois continuam de fora.
+  for (const [line, want] of [
+    ["scandir 'D:\\Fotos d' Ana Paula' again", "scandir '<path>' again"],
+    ["scandir 'D:\\Fotos d'2027 da Ana' again", "scandir '<path>' again"],
+    ["scandir 'D:\\Fotos d' Ana d'água' again", "scandir '<path>' again"],
+    ["rename 'D:\\Ana Um' -> 'D:\\Ana Dois'", "rename '<path>' -> '<path>'"],
+    ["open 'D:\\Ana Um' failed: 'utf-8' codec", "open '<path>' failed: 'utf-8' codec"],
+    ['{"file":"D:\\Ana Um","kind":"image"}', '{"file":"<path>","kind":"image"}'],
+  ])
+    assert.equal(redact(line, 'C:\\Users\\Maria', 'E:\\Frames'), want)
   assert.equal(redact("scandir '/home/maria/Ana Paula' and '/home/maria/.cache/uv'", '/home/maria', '/home/maria/Frames'), "scandir '<path>' and '~/.cache/uv'")
   assert.equal(redact("open 'C:\\Users\\Maria Silva\\Pictures\\Fotos da Ana Paula'", homedir, 'E:\\Frames'), "open '<path>'")
   assert.equal(redact("open 'C:\\Users\\Maria Silva\\AppData\\Local\\uv\\x.whl'", homedir, 'E:\\Frames'), "open '~\\AppData\\Local\\uv\\x.whl'")

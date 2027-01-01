@@ -390,9 +390,10 @@ test('disco que falha: o que não saiu não fica na tela nem no teto; o aceito g
     const jobs = path.join(folder, 'cloud-jobs.json')
     mkdirSync(`${jobs}.new`)
     await cloud.video('r2', { prompt: 'x' }, asked, hold)
-    assert.deepEqual([existsSync(doubt), existsSync(jobs), cloud.state().jobs[0].sending], [true, false, undefined], 'fechado agora, o mesmo pedido volta com a mesma chave')
+    assert.deepEqual([existsSync(doubt), existsSync(jobs), cloud.state().jobs[0].loose], [true, false, true], 'fechado agora, o mesmo pedido volta com a mesma chave, e o app pergunta antes')
     rmSync(`${jobs}.new`, { recursive: true })
     await until('a lista gravada', () => existsSync(jobs) && !existsSync(doubt))
+    assert.equal(cloud.state().jobs[0]?.loose, undefined)
   } finally {
     cloud.close(), s.close(), rmSync(folder, { recursive: true })
   }

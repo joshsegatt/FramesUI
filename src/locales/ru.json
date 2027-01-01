@@ -2735,5 +2735,6 @@
   "Shot {0} starts from your own photo or video: that picture goes along too.": "План {0} начинается с вашего фото или видео: этот кадр тоже отправляется.",
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Платное видео ещё запрашивается. Если закрыть сейчас, его могут оплатить, а вы его не получите.",
   "Sending the request: keep FramesUI open until it is accepted.": "Запрос отправляется: не закрывайте FramesUI, пока его не примут.",
-  "The photo of the product goes along too.": "Фото товара тоже отправляется."
+  "The photo of the product goes along too.": "Фото товара тоже отправляется.",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Запрос принят, но ещё не сохранён на этом компьютере: не закрывайте FramesUI."
 }

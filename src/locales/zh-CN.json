@@ -2576,5 +2576,6 @@
   "Shot {0} starts from your own photo or video: that picture goes along too.": "镜头 {0} 从你自己的照片或视频开始：这张画面也会一起发送。",
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "付费视频仍在请求中。如果现在关闭，可能会扣费但你收不到视频。",
   "Sending the request: keep FramesUI open until it is accepted.": "正在发送请求：在它被接受之前，请不要关闭 FramesUI。",
-  "The photo of the product goes along too.": "产品照片也会一起发送。"
+  "The photo of the product goes along too.": "产品照片也会一起发送。",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "已被接受，但还没能保存到这台电脑：请不要关闭 FramesUI。"
 }

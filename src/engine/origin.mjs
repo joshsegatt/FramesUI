@@ -52,7 +52,7 @@ export function fromPhoto(e, find) {
     seen.add(at)
     at = find(at.parent)
   }
-  return !at || at.tool === 'photo'
+  return !at || seen.has(at) || at.tool === 'photo'
 }
 /**
  * Falta a autorização de quem aparece na foto? Vale de onde a foto veio, não por qual campo ela chegou: um agente de fora também a põe na

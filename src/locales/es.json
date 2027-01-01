@@ -2629,5 +2629,6 @@
   "Shot {0} starts from your own photo or video: that picture goes along too.": "La toma {0} empieza con tu propia foto o vídeo: esa imagen también se envía.",
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Aún se está pidiendo un vídeo de pago. Si cierras ahora, puede cobrarse sin que te llegue.",
   "Sending the request: keep FramesUI open until it is accepted.": "Enviando el pedido: deja FramesUI abierto hasta que se acepte.",
-  "The photo of the product goes along too.": "La foto del producto también se envía."
+  "The photo of the product goes along too.": "La foto del producto también se envía.",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Aceptado, pero aún no se pudo guardar en este ordenador: deja FramesUI abierto."
 }
