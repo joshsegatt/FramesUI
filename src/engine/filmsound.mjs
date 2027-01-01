@@ -71,12 +71,12 @@ const HEARD = {
 }
 /**
  * O que o lugar faz ouvir o tempo todo. A palavra começa onde a busca começa: solta, "window" punha vento, "remembers" punha fogo e
- * "driver" punha rio. @type {[RegExp, string][]}
+ * "driver" punha rio, e a arma que falha ("misfires") ou atira ("fires her rifle") punha uma fogueira. @type {[RegExp, string][]}
  */
 const AMBIENT = [
   [/\b(?:rain(?!bow)|downpour|(?:thunder)?storm(?!ing))/i, 'pouring rain'],
   [/thunder|lightning|\bstorm/i, 'distant rolling thunder'],
-  [/\b(?:fire(?!d\b)|\w*fires?\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
+  [/\b(?:fire(?!d\b|s (?:an?|the|his|her|their|its|at|back)\b)|(?:camp|bon|wild|brush|forest)fires?\b|flam(?:e|ing)|torch|burning|lava\b|embers?\b)/i, 'crackling fire'],
   [/\b(?:(?:whirl)?wind(?:s|y|swept|blown|storms?)?\b|desert|dune|mountain|rooftop|cliff|snow|(?:sand|dust)storm)/i, 'gusts of wind'],
   [/\b(?:seas?|oceans?|beach(?:es|front|side)?|waves|(?:sea)?shores?(?:lines?)?|oceanfront)\b/i, 'waves breaking'],
   [/\b(?:river|waterfall|streams?\b(?! down))/i, 'running water'],

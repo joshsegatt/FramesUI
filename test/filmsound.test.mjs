@@ -43,6 +43,12 @@ test('o som do lugar vem da palavra inteira: janela não é vento, lembrar não 
   for (const [look, want] of heard) assert.match(around(look), want, look)
 })
 
+test('a arma que atira ou falha não é fogo: nada de fogueira no trecho inteiro', () => {
+  const around = (/** @type {string} */ action) => heardText(film([{ action }], { look: 'anime', places: [{ id: 'p1', name: 'x', look: 'a quiet empty room' }] }), [0]).match(/All along: ([^.]+)/)?.[1] ?? ''
+  for (const action of ['The pistol misfires in her hand.', 'Her spell backfires.', 'A gun misfire stops him.', 'Kira fires her rifle.', 'Ro fires at the drone.', 'The gunfire stops.', 'They wait for a ceasefire.']) assert.equal(around(action), '', action)
+  for (const action of ['She lights two campfires.', 'Small fires burn around her.', 'The fire spreads.', 'A wildfire closes in.']) assert.equal(around(action), 'crackling fire', action)
+})
+
 test('um impacto por contato, do material do golpe; só o golpe maior é o grande', () => {
   const hits = hitsOf(cut, fight)
   assert.ok(hits.length >= 2)
