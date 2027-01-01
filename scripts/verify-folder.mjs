@@ -1,5 +1,5 @@
 // Prova da pasta de dados no app instalado (datahome.mjs), com o motor de mentira: sem FRAMES_HOME, ele acha a C:\Frames, anota, fecha para
-// as outras contas do PC, continua funcionando e, na segunda abertura, não mexe de novo. Com um arquivo de outra conta em
+// as outras contas do PC, continua funcionando e, na segunda abertura, não mexe de novo. A pasta anotada que sumiu é perguntada. Com um arquivo de outra conta em
 // qualquer pasta dos dados, não fecha. Só no GitHub: cria e apaga uma pasta na raiz do C:.
 // Uso (ci.yml): FRAMES_APP=<executável> node scripts/verify-folder.mjs
 import { execFileSync } from 'node:child_process'
@@ -45,7 +45,14 @@ try {
     await sleep(4000)
   }
   check(!/\(M\)|\(RX\)/.test(rules(main)) && rules(main).match(/\(F\)/g)?.length === 3, 'depois, só a pessoa, o sistema e os administradores', rules(main))
-  check(readFileSync(path.join(PROFILE.replace(/^--user-data-dir=/, ''), 'data-folder.txt'), 'utf8') === HOME, 'a pasta ficou anotada')
+  const note = path.join(PROFILE.replace(/^--user-data-dir=/, ''), 'data-folder.txt')
+  check(readFileSync(note, 'utf8') === HOME, 'a pasta ficou anotada')
+  // A anotada sumiu com a letra no lugar (outro disco a pegou): pergunta em vez de abrir outra calado, e não a esquece.
+  const gone = 'C:\\Sumiu\\Frames'
+  writeFileSync(note, gone)
+  app = await launch()
+  await app.waitFor('a pergunta da pasta que sumiu', `document.querySelector('.notice')?.innerText.includes(${JSON.stringify(gone)})`, 60)
+  check(readFileSync(note, 'utf8') === gone && !existsSync(gone), 'a pasta que sumiu continua anotada')
   console.log('verify:folder: ok')
 } catch (err) {
   console.error('verify:folder: FALHOU -', /** @type {Error} */ (err).message)

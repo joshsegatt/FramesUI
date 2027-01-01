@@ -11,7 +11,7 @@ import { tr } from '../i18n.mjs'
 import { framesHome, pickHome } from './install.mjs'
 
 /** @typedef {{ root: string, free: number, fixed: boolean }} Drive */
-/** @typedef {{ kind: 'drive' | 'folder' | 'locked', text: string }} FolderProblem */
+/** @typedef {{ kind: 'drive' | 'moved' | 'folder' | 'locked', text: string }} FolderProblem */
 
 /** O Windows recusa abrir a pasta: é de outra conta. @param {string} dir */
 const isLocked = dir => {
@@ -27,28 +27,46 @@ const isLocked = dir => {
  * A pasta de dados, e as outras Frames que ficaram de fora. Pura para o teste.
  * @param {string} saved a anotada, ou vazia @param {() => Drive[]} drives
  * @param {{ user: string, exists?: (file: string) => boolean, locked?: (dir: string) => boolean }} pc
- * @returns {{ home: string, lockedOut: string, removable: string, note: boolean }} note: já dá para anotar
+ * @returns {{ home: string, lockedOut: string, removable: string, missing: string, found: string, fresh: string, note: boolean }} missing: a anotada, que não está mais no disco; found: sem a anotada,
+ * outra que já tem um histórico; fresh: onde começar do zero se a anotada não volta mais (vazia: há outra pergunta antes); note: já dá para anotar
  */
 export function chooseHome(saved, drives, { user, exists = existsSync, locked = isLocked }) {
-  // Disco desligado: continua sendo ela (a tela pede o disco), senão o histórico "sumia". Pasta que a pessoa tirou dali: procura de novo.
-  if (path.win32.isAbsolute(saved) && (exists(saved) || !exists(path.win32.parse(saved).root))) return { home: saved, lockedOut: '', removable: '', note: true }
+  // Disco desligado: continua sendo ela (a tela pede o disco), senão o histórico "sumia".
+  const known = path.win32.isAbsolute(saved)
+  const stays = { home: saved, lockedOut: '', removable: '', missing: '', found: '', fresh: '', note: true }
+  if (known && exists(saved)) return stays
+  // A letra está lá, e a pasta não: a pessoa a apagou, ou o disco dela está desligado e outro pegou a letra. Procura outra, sem esquecer
+  // a anotada: a tela pergunta, e quando o disco volta é ela de novo.
+  const missing = known ? saved : ''
   const all = drives()
   const fixed = all.filter(d => d.fixed)
   const of = (/** @type {Drive} */ d) => path.join(d.root, 'Frames')
   const closed = new Set(fixed.map(of).filter(dir => exists(dir) && locked(dir)))
-  const own = (/** @type {string} */ root) => (closed.has(path.join(root, 'Frames')) ? `Frames-${user}` : 'Frames')
-  const home = pickHome(fixed, exists, own)
+  // A reserva nunca é a própria pasta que falta: o app a criaria vazia, e a pergunta sumiria. Num
+  // disco só, a reserva leva outro nome, pelo mesmo motivo.
+  const isMissing = (/** @type {string} */ root, /** @type {string} */ name) => path.win32.join(root, name).toLowerCase() === path.win32.normalize(missing).toLowerCase()
+  const names = (/** @type {string} */ root) => ['Frames', `Frames-${user}`, `Frames-${user}-2`].slice(closed.has(path.join(root, 'Frames')) ? 1 : 0)
+  const others = fixed.filter(d => !isMissing(d.root, names(d.root)[0]))
+  const own = (/** @type {string} */ root) => names(root).find(name => !isMissing(root, name)) ?? 'Frames'
+  const home = pickHome(others.length ? others : fixed, exists, own)
+  const found = missing && exists(path.join(home, 'data', 'frames-history.json')) ? home : ''
+  // Nem a letra está lá: a casa continua sendo a anotada, e só uma pasta com histórico (o disco voltou com outra letra) é oferecida.
+  if (known && !exists(path.win32.parse(saved).root)) return { ...stays, found }
   const lockedOut = [...closed][0] ?? ''
   const removable = all.filter(d => !d.fixed).map(of).find(dir => exists(path.join(dir, 'data'))) ?? ''
   // Com uma pergunta na tela, só depois de instalar: fechar o app sem responder não pode decidir pela pessoa.
-  return { home, lockedOut, removable, note: !(lockedOut || removable) || ['engine', 'engine-frames'].some(dir => exists(path.join(home, dir))) }
+  const clear = !(lockedOut || removable) || ['engine', 'engine-frames'].some(dir => exists(path.join(home, dir)))
+  return { home, lockedOut, removable, missing, found, fresh: missing && clear ? (others.length ? home : missing) : '', note: !missing && clear }
 }
 
 /**
- * O que dizer da pasta antes da primeira instalação. @param {{ home: string, lockedOut: string, removable: string, connected: boolean }} found
+ * O que dizer da pasta antes da primeira instalação. @param {{ home: string, lockedOut: string, removable: string, missing?: string, found?: string, connected: boolean }} found
  * @returns {FolderProblem[]}
  */
-export function folderProblems({ home, lockedOut, removable, connected }) {
+export function folderProblems({ home, lockedOut, removable, missing, found, connected }) {
+  const away = missing || (connected ? '' : home)
+  if (away && found) return [{ kind: 'moved', text: tr('Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.', away, found) + ' ' + tr('If it is on a drive that is not connected, connect it and try again.') }]
+  if (missing) return [{ kind: 'drive', text: tr('Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.', missing) }]
   if (!connected) return [{ kind: 'drive', text: tr('Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.', home, path.win32.parse(home).root) }]
   if (lockedOut) return [{ kind: 'locked', text: tr('The folder {0} belongs to another Windows account. If it is yours, from before Windows was reinstalled, FramesUI can open it again: Windows will ask for permission. If not, install in a folder of your own.', lockedOut) }]
   if (removable) return [{ kind: 'folder', text: tr('There is a FramesUI folder on a removable or network drive: {0}. FramesUI no longer opens it by itself, because programs inside it would run on this computer. If it is yours, set FRAMES_HOME to that folder and open FramesUI again.', removable) }]
@@ -77,12 +95,12 @@ function drivesNow() {
 
 /**
  * A pasta de dados deste app, anotada em file. @param {string} file
- * @returns {{ home: string, chosen: boolean, problems: () => FolderProblem[], take: () => Promise<void>, forget: () => void }}
- * chosen: foi o app que escolheu. problems: o que dizer antes da primeira instalação. take: a pasta de outra conta é da pessoa. forget: o
- * disco não volta mais, procura outra na próxima abertura.
+ * @returns {{ home: string, chosen: boolean, isBack: () => boolean, problems: () => FolderProblem[], take: () => Promise<void>, forget: () => void }}
+ * chosen: foi o app que escolheu. isBack: a pasta que faltava ao abrir está lá agora. problems: o que dizer antes da primeira instalação. take: a pasta de outra conta é da pessoa. forget: o
+ * disco não volta mais: vale a que foi achada, ou procura outra na próxima abertura.
  */
 export function dataHome(file) {
-  const nothing = { problems: () => [], take: async () => {}, forget: () => {} }
+  const nothing = { isBack: () => false, problems: () => [], take: async () => {}, forget: () => {} }
   if (process.env.FRAMES_HOME || process.platform !== 'win32') return { home: framesHome(), chosen: false, ...nothing }
   const save = (/** @type {string} */ text) => {
     mkdirSync(path.dirname(file), { recursive: true })
@@ -92,21 +110,31 @@ export function dataHome(file) {
   try {
     saved = readFileSync(file, 'utf8').trim()
   } catch { /* primeira vez */ }
-  const { home, lockedOut, removable, note } = chooseHome(saved, drivesNow, { user: os.userInfo().username })
+  const user = os.userInfo().username
+  const { home, lockedOut, removable, missing, found, fresh, note } = chooseHome(saved, drivesNow, { user })
+  const gone = missing || (existsSync(path.parse(home).root) ? '' : home)
   try {
-    if (home !== saved && note) save(home)
+    if (home !== saved && note) {
+      mkdirSync(home, { recursive: true }) // anotada é a pasta que existe: sem ela, a próxima abertura perguntaria onde foi parar
+      save(home)
+    }
   } catch { /* sem anotar, a próxima abertura procura de novo */ }
   return {
     home,
     chosen: true,
-    problems: () => folderProblems({ home, lockedOut, removable, connected: existsSync(path.parse(home).root) }),
+    isBack: () => !!gone && existsSync(gone),
+    problems: () => folderProblems({ home, lockedOut, removable, missing, found, connected: existsSync(path.parse(home).root) }),
     take: async () => {
       if (!lockedOut) return
       await grant(lockedOut)
       if (isLocked(lockedOut)) throw new Error(tr('Windows did not open the folder {0}.', lockedOut))
       save(lockedOut)
     },
-    forget: () => save(''),
+    forget: () => {
+      const to = found || fresh
+      if (to) mkdirSync(to, { recursive: true })
+      save(to)
+    },
   }
 }
 

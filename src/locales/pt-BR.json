@@ -491,6 +491,7 @@
   "Goes up by one on every run. Click to keep this one.": "Sobe um a cada execução. Clique para manter este.",
   "Goes down by one on every run. Click to keep this one.": "Desce um a cada execução. Clique para manter este.",
   "Search in {0}": "Buscar em {0}",
+  "Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Suas imagens, modelos e motor estavam em {0}, e essa pasta não está lá agora. Se ela fica num disco desligado, ligue o disco e tente de novo. Se não volta mais, o FramesUI pode começar em outro disco.",
   "Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Suas imagens, os modelos e o motor estão em {0}, e o disco {1} não está ligado. Ligue o disco e tente de novo. Se ele não volta mais, o FramesUI pode começar do zero em outro disco.",
   "{0} options": {
     "one": "{0} opção",
@@ -2625,5 +2626,9 @@
   "{0} references off": {
     "one": "{0} referência desligada",
     "other": "{0} referências desligadas"
-  }
+  },
+  "Your files may be in another folder": "Seus arquivos podem estar em outra pasta",
+  "Use this folder": "Usar esta pasta",
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Suas imagens, modelos e motor estavam em {0}, e essa pasta não está lá agora. Há uma pasta do FramesUI com um Histórico em {1}: se o disco só mudou de letra, ou você moveu a pasta, é esta.",
+  "If it is on a drive that is not connected, connect it and try again.": "Se ela está num disco desligado, ligue o disco e tente de novo."
 }

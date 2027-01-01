@@ -491,6 +491,7 @@
   "Goes up by one on every run. Click to keep this one.": "Steigt bei jedem Lauf um eins. Klicken, um diesen Wert zu behalten.",
   "Goes down by one on every run. Click to keep this one.": "Sinkt bei jedem Lauf um eins. Klicken, um diesen Wert zu behalten.",
   "Search in {0}": "In {0} suchen",
+  "Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Deine Bilder, Modelle und die Engine waren in {0}, und dieser Ordner ist jetzt nicht da. Liegt er auf einem Laufwerk, das nicht angeschlossen ist, schließe es an und versuche es noch einmal. Ist er endgültig weg, kann FramesUI auf einem anderen Laufwerk neu anfangen.",
   "Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Deine Bilder, die Modelle und die Engine liegen in {0}, und Laufwerk {1} ist nicht angeschlossen. Schließ es an und versuch es erneut. Kommt es nicht zurück, kann FramesUI auf einem anderen Laufwerk neu anfangen.",
   "{0} options": {
     "one": "{0} Option",
@@ -2625,5 +2626,9 @@
   "{0} references off": {
     "one": "{0} Referenz inaktiv",
     "other": "{0} Referenzen inaktiv"
-  }
+  },
+  "Your files may be in another folder": "Deine Dateien liegen vielleicht in einem anderen Ordner",
+  "Use this folder": "Diesen Ordner verwenden",
+  "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Deine Bilder, Modelle und die Engine waren in {0}, und dieser Ordner ist jetzt nicht da. In {1} gibt es einen FramesUI-Ordner mit einem Verlauf: Hat das Laufwerk nur einen anderen Buchstaben bekommen oder hast du den Ordner verschoben, ist es dieser.",
+  "If it is on a drive that is not connected, connect it and try again.": "Wenn er auf einem nicht angeschlossenen Laufwerk liegt, schließe es an und versuche es erneut."
 }
