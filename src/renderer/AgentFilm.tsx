@@ -15,7 +15,7 @@ import { needsLine } from './needs'
 import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
-import { secs } from './fit'
+import { gbs, secs } from './fit'
 import { SIZE_NAMES } from './StudioKit'
 import { CrewChip, setChanges } from './StudioSet'
 import type { AgentTurn } from './AgentChat'
@@ -554,7 +554,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
       )}
       {waiting && film.stage === 'script' && !!klein?.missing && (
         <div className="studio-klein">
-          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
+          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
           {getKlein()}
         </div>
       )}

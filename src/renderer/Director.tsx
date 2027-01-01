@@ -54,7 +54,7 @@ import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
 import { getLang, msg, num, tr, trn } from '../i18n.mjs'
-import { secs } from './fit'
+import { gbs, secs } from './fit'
 import type { Camera, FilmSet, Tempo, EditInfo, Entry, FilmDoc, FilmElement, FilmFormat, FilmMember, FilmShot, FilmSong, ShotSize, Trait } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { HowMade, putTake, Review } from './StudioCompare'
@@ -466,7 +466,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
       </div>
       {!!klein?.missing && (
         <div className="studio-klein">
-          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
+          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
           {getKlein()}
         </div>
       )}
@@ -545,7 +545,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
           <h1>{studioName(kind)}</h1>
         </header>
         <div className="carousel-empty">
-          <p>{tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}</p>
+          <p>{tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}</p>
           {getKlein('btn primary')}
         </div>
       </section>

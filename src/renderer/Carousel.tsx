@@ -17,6 +17,7 @@ import { FileButton } from './FileButton'
 import type { BrandKit, CarouselDoc, CarouselFormat, CarouselSlide, EditInfo, Entry, RefKind, SlideRole, TypeTheme } from './frames.d.ts'
 import { confirmDelete } from './Confirm'
 import { Consent } from './Consent'
+import { gbs } from './fit'
 import { useKept } from './kept'
 import { message } from './message'
 import { dropDoc, saveDoc } from './saving'
@@ -664,7 +665,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, getKlein, 
           <h1>{tr('Carousel')}</h1>
         </header>
         <div className="carousel-empty">
-          <p>{tr('The carousel uses FLUX.2 Klein, the model of Edit, so all the slides share one look: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}</p>
+          <p>{tr('The carousel uses FLUX.2 Klein, the model of Edit, so all the slides share one look: {0} to download the first time.', gbs(klein.toGet))}</p>
           {getKlein('btn primary')}
         </div>
       </section>

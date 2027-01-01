@@ -312,7 +312,7 @@ try {
   fail(seen, 'O resultado do recente abriu fora da vista.')
 
   // 10. Sem modelo que traduz, cada lugar que o pede tem o botão que resolve: Ajustes, o Agente e o campo de texto; e baixado, funciona.
-  const nav = (/** @type {string} */ icon) => js(`document.querySelector('.side .nav-item:has([data-icon=${icon}])').click()`)
+  const nav = (/** @type {string} */ icon) => js(`document.querySelector('.side .nav-item:has([data-icon=${icon}]), #side-more .nav-item:has([data-icon=${icon}])').click()`)
   await host.js(`(() => {
     const { ipcMain, BrowserWindow } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
     globalThis.asked = []
@@ -513,7 +513,9 @@ try {
   await js(`document.querySelector('.top [role=tab]:nth-of-type(2)').click()`)
   await gate('video', `document.querySelector('.notice .btn.primary')`, '.notice-load')
   // Cancelar foi escolha da pessoa: nenhum aviso para fechar.
-  await host.js(`say('utility-gan_upscaler', { error: 'sem internet' })`)
+  await nav('templates')
+  await waitFor('Fluxos prontos', `document.querySelector('.app').dataset.view === 'templates'`, 10)
+  await host.js(`say('select_sam3', { error: 'sem internet' })`)
   await waitFor('a falha de um modelo que não está na tela', `/sem internet/.test(${alarm})`, 5)
   await js(`document.querySelector('.toast.alarm .btn').click()`)
   await host.js(`say('utility-gan_upscaler', { error: 'Download cancelado. Clique em Baixar para continuar de onde parou.' })`)

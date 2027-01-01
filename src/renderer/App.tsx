@@ -75,9 +75,8 @@ const SAMPLER_NAMES: Record<string, string> = {
 const CANCELED = msg('Generation canceled.')
 /** Estas páginas dizem elas mesmas qual download parou. */
 const STOPPED = msg('Download canceled. Click Download to continue where it stopped.')
-/** A página que já diz, no cartão ou na linha do arquivo, o download que falhou; o editor de nós guarda o dele para quando a pessoa voltar. */
-const tellsDownload = (view: View, name: string) =>
-  name === 'flow' || view === 'models' || (view === 'templates' && !name.includes(':')) || (view === 'settings' && name.startsWith('text:'))
+/** A página que já diz sempre o download que falhou; o editor de nós guarda o dele para quando a pessoa voltar. */
+const tellsDownload = (view: View, name: string) => name === 'flow' || view === 'models' || (view === 'settings' && name.startsWith('text:'))
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
