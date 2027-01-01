@@ -79,6 +79,8 @@ export function agentHost(deps) {
     'frames:agent-chat-save',
     { name: 'agent.chat-save', description: 'Save an agent chat and what the agent remembers.', risk: 'create', ui: true, args: ['...'], input: obj({ id: str(60), title: str(200), turns: list(anyObject, 400), memory: list(str(200), MAX_MEMORY) }, ['id', 'turns', 'memory']) },
     ({ id, title = '', turns, memory }) => {
+      // A tela grava logo ao abrir: sem nada a guardar, criaria a pasta de dados que falta, vazia, no disco que pegou a letra dela.
+      if (!turns.length && !memory.length && !existsSync(agentFile)) return
       const d = readAgentData()
       const others = d.chats.filter(x => x.id !== id)
       let chats = (turns.length ? [{ id, title: String(title).slice(0, 80), at: Date.now(), turns }, ...others] : others).slice(0, MAX_CHATS)

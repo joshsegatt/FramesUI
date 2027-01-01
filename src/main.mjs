@@ -127,6 +127,8 @@ const settingsFile = path.join(data, 'frames-settings.json')
 // Log local (o "Copiar diagnóstico" lê dele). Falhar ao escrever o log nunca derruba o app.
 const logFile = path.join(data, 'logs', 'frames.log')
 const writeLog = (/** @type {string} */ line) => {
+  // O registro criaria a pasta que falta, vazia, em outro disco com a mesma letra, e ela passaria por ser a da pessoa.
+  if (place.away && !existsSync(home)) return
   try {
     appendLog(logFile, line)
   } catch {
@@ -2185,6 +2187,7 @@ const { cloud, filmShot, resumeVideos, losing } = accountHost({
     void notifyDone()
   },
   action,
+  away: place.away,
 })
 
 // As ferramentas de imagem e vídeo (src/engine/toolhost.mjs).

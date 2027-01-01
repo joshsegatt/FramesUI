@@ -27,7 +27,9 @@ const ONCE_MS = 24 * HOUR
 /**
  * @param {{ base: string, folder: string, seal: Seal | null, openPage: (url: string) => unknown, onChange: (s: CloudState) => void,
  *   onVideo: (bytes: Buffer, asked: Asked, cost: number | null, took: number) => void, onFail: (asked: Asked, why: string, cost: number | null, note?: string) => void,
- *   fetcher?: typeof fetch, everyMs?: number }} o
+ *   fetcher?: typeof fetch, everyMs?: number, away?: boolean }} o
+ * away: a pasta de dados da pessoa não está lá (disco desligado) e o app abriu noutra. O vídeo pago guardado nessa outra sumiria quando a dela
+ * voltasse, e o filme mandaria pagar de novo: nada é buscado nem pedido até o app abrir com ela.
  */
 export function createCloud(o) {
   const keyFile = path.join(o.folder, 'cloud-key.bin')
@@ -89,6 +91,11 @@ export function createCloud(o) {
     return cloudClient(o.base, k, o.fetcher)
   }
   const open = () => cloudClient(o.base, null, o.fetcher)
+  /** Para o que custa. */
+  const paying = () => {
+    if (o.away) throw new Error(tr('The folder with your images and films is not there now. Connect its drive and open FramesUI again before paying for anything.'))
+    return client()
+  }
   /** @returns {CloudState} */
   const state = () => ({
     connected: !!read(),
@@ -136,7 +143,7 @@ export function createCloud(o) {
 
   /** Pergunta por cada vídeo. Rede fora ou conta desligada não perde nenhum: ele já foi pago e continua anotado. */
   async function look() {
-    if (polling || !read()) return
+    if (o.away || polling || !read()) return
     polling = true
     let failed = false
     record()
@@ -175,7 +182,7 @@ export function createCloud(o) {
   }
   function watch() {
     clearTimeout(timer)
-    if (!videos.length || !read()) return
+    if (o.away || !videos.length || !read()) return
     timer = setTimeout(() => void look(), Math.min(60_000, every * 2 ** Math.min(misses, 4)))
     timer.unref?.()
   }
@@ -287,7 +294,7 @@ export function createCloud(o) {
     },
     /** @param {string} run @param {ReturnType<typeof import('./cloud.mjs').imageBody>} body @param {Asked} asked */
     async image(run, body, asked) {
-      const c = client()
+      const c = paying()
       if (images.has(run)) throw new Error(tr('Invalid request.'))
       const ctrl = new AbortController()
       images.set(run, { ctrl, view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'image', at: Date.now(), pct: null, paused: null } })
@@ -304,7 +311,7 @@ export function createCloud(o) {
      * @param {string} run @param {ReturnType<typeof import('./cloud.mjs').videoBody>} body @param {Asked} asked @param {{ take: (once: string) => void, free: (once: string) => void }} [hold]
      */
     async video(run, body, asked, hold) {
-      const c = client()
+      const c = paying()
       const sum = createHash('sha256').update(JSON.stringify(body)).digest('hex')
       if (images.has(run)) throw new Error(tr('Invalid request.'))
       const doubts = readDoubts()

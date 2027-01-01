@@ -2,11 +2,11 @@
 // (ou a instalação do motor ao lado ocupando o disco) faria o app abrir numa pasta vazia, sem histórico nem motor.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { chooseHome, closeHome, folderProblems } from '../src/engine/datahome.mjs'
+import { chooseHome, closeHome, dataHome, folderProblems } from '../src/engine/datahome.mjs'
 import { pickHome } from '../src/engine/install.mjs'
 
 const GB = 2 ** 30
@@ -139,5 +139,30 @@ test('fechar a pasta: só a pessoa, o sistema e os administradores, também no q
     assert.equal(await closeHome(dir), 'already')
   } finally {
     rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('outro disco pega a letra com a pergunta na tela: ela continua, e o app não se instala nele', () => {
+  const asks = (/** @type {boolean} */ connected, found = '') => folderProblems({ home: home(D), lockedOut: '', removable: '', found, connected, gone: home(D) })
+  assert.deepEqual([asks(false).map(p => p.kind), asks(true).map(p => p.kind), asks(true, home(E)).map(p => p.kind)], [['drive'], ['drive'], ['moved']])
+  assert.ok(!asks(true)[0].text.includes('is not connected.'), 'a letra está lá: o texto não diz que falta')
+  assert.deepEqual(folderProblems({ home: home(D), lockedOut: '', removable: '', connected: true, gone: '' }), [])
+})
+
+test('a pasta anotada que não está lá é dita ao resto do app, e nada é criado no lugar dela', { skip: process.platform !== 'win32' }, () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-away-'))
+  const before = process.env.FRAMES_HOME
+  delete process.env.FRAMES_HOME
+  try {
+    const mine = path.join(dir, 'Frames')
+    const file = path.join(dir, 'data-folder.txt')
+    writeFileSync(file, mine)
+    assert.equal(dataHome(file).away, true)
+    assert.equal(existsSync(mine), false)
+    mkdirSync(mine)
+    assert.deepEqual([dataHome(file).away, dataHome(file).home], [false, mine])
+  } finally {
+    if (before !== undefined) process.env.FRAMES_HOME = before
+    rmSync(dir, { recursive: true })
   }
 })

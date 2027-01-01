@@ -252,7 +252,7 @@ export function checkSetup({ freeBytes, drive, gpus, driver = '' }) {
   const problems = []
   const freeGb = Math.floor(freeBytes / 2 ** 30)
   if (freeGb < NEED_GB) {
-    problems.push({ kind: 'disk', text: tr('The installation needs about {0} GB free and drive {1} has {2} GB. Free up space (or connect another drive) and try again.', NEED_GB, drive, freeGb) })
+    problems.push({ kind: 'disk', text: tr('The installation needs about {0} GB free and drive {1} has {2} GB. Free up space on it and try again.', NEED_GB, drive, freeGb) })
   }
   const names = gpus.join(' | ')
   const nvidia = NVIDIA.test(names)
