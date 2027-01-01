@@ -127,7 +127,12 @@ export const stopFilm = (id: string) => {
 }
 export const isStopped = (id: string) => stops.has(id)
 
-export type Waits = Record<string, { state: string; pct?: number | null; paused?: string | null }>
+export type Waits = Record<string, { state: string; pct?: number | null; paused?: string | null; sending?: boolean; loose?: boolean }>
+/** Por que ainda não dá para fechar o app com estes pedidos pagos a caminho. null: pode, todos foram aceitos e estão no disco. */
+export const keepOpen = (orders: (string | null)[], waits: Waits) => {
+  const asked = orders.flatMap(o => (o ? [waits[o]] : []))
+  return asked.some(w => w?.loose) ? tr('Accepted, but it could not be saved on this computer yet: keep FramesUI open.') : asked.some(w => !w || w.sending) ? tr('Sending the request: keep FramesUI open until it is accepted.') : null
+}
 const checks = new Map<string, Promise<void>>()
 /** Os vídeos pagos que chegaram já foram conferidos: quem conta o resultado espera por isto. */
 export const checked = (id: string) => checks.get(id) ?? Promise.resolve()

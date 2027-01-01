@@ -12,7 +12,7 @@ import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type Film
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
 import { needsLine } from './needs'
-import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
+import { checked, docNow, filmRunner, filmStep, isStopped, keepOpen, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps, type Waits } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
 import { secs } from './fit'
@@ -409,6 +409,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const doc = useSyncExternalStore(subscribe, () => (film.id ? docNow(film.id) : null))
   // A conversa de outro dia: o filme vem do disco. false: a pessoa o apagou no Studio.
   const [there, setThere] = useState(true)
+  const [waits, setWaits] = useState<Waits>({})
   useEffect(() => {
     if (film.id) void loadFilm(film.id).then(d => setThere(!!d), () => setThere(false))
   }, [film.id])
@@ -424,7 +425,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const paid = clips.filter(c => history.some(e => e.file === c && e.tool === 'cloud')).length
   // Um vídeo pago a caminho segura toda mudança, também a de um filme pronto pedido na mesa: aqui o filme fica sabendo quando ele chega.
   const coming = onTheWay(doc)
-  useEffect(() => (coming && film.id ? watchOrders(film.id, () => {}) : undefined), [coming, film.id])
+  useEffect(() => (coming && film.id ? watchOrders(film.id, setWaits) : undefined), [coming, film.id])
   const waiting = state === 'ready' && !all
   const running = state === 'running'
   const asking = film.stage === 'ask' && waiting ? film.questions[film.answers.length] : undefined
@@ -440,7 +441,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   /** O que está sendo feito, contado no que já ficou pronto. */
   const doing = () => {
     if (!doc || !plan) return tr('Thinking…')
-    if (doc.orders?.some(o => !!o)) return tr('Waiting for the paid videos. You can close FramesUI: they come when you open it again.')
+    if (doc.orders?.some(o => !!o)) return keepOpen(doc.orders, waits) ?? tr('Waiting for the paid videos. You can close FramesUI: they come when you open it again.')
     if (film.stage === 'cast') return tr('Drawing the characters and the places: {0} of {1}', num(members.filter(m => has(doc.sheets[m.id])).length), num(members.length))
     if (film.stage === 'board') return tr('Drawing and checking the storyboard: {0} of {1}', num(plan.shots.filter((_, i) => continues(plan, i) || (has(doc.frames[i]) && !frameDue(doc, i))).length), num(plan.shots.length))
     if (doc.clips.every((c, i) => has(c) && !clipDue(doc, i))) return tr('Putting the film together')
