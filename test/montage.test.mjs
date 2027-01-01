@@ -348,3 +348,15 @@ test('palavra por palavra: cada palavra acende na vez dela, dentro da legenda, s
   }
   assert.equal(wordsIn('Oi.').words.join(''), 'Oi.')
 })
+
+test('o vídeo da pessoa entra inteiro na montagem, com o som dele', () => {
+  const mine = { ...facts(8, { talk: [0.5, 7.5] }), own: true }
+  const films = [[drama(line('c1', 'Espera.'), { line: null }, line('c1', 'Vai.')), [facts(4, { talk: [1, 3.9] }), mine, facts(3, { talk: [0.5, 2] })]], [anime({ fx: 'strike' }, { fx: 'strike' }, {}), [facts(3, { hit: 40 }), mine, facts(2)]]]
+  for (const [plan, f] of /** @type {any[]} */ (films)) {
+    const edit = cutFilm(plan, f, {})
+    const steps = edit.steps.filter(s => s.src === 1)
+    assert.ok(steps.length === 1 && Math.abs(steps[0].n / edit.fps - 8) < 0.1 && !steps[0].zoom && !steps[0].hold, plan.studio)
+    const [sound] = edit.sounds.filter(s => s.src === 1)
+    assert.ok(sound.from === 0 && sound.seconds > 7.9, plan.studio)
+  }
+})

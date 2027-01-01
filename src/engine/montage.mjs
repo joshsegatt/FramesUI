@@ -13,8 +13,8 @@
 /** @typedef {'charge' | 'strike' | 'clash' | 'aftermath'} Fx */
 /** @typedef {import('./director.mjs').FilmPlan} FilmPlan */
 /** @typedef {import('./director.mjs').Shot} Shot */
-/** @typedef {{ fps: number, frames: number, width: number, height: number, motion: number[], focus: [number, number][], sound: number[] | null, contact?: number }} ShotFacts */
-/** contact: o quadro do contato, quando quem filmou o sabe (camera.mjs): ali há um desenho limpo, e não o borrão do movimento. */
+/** @typedef {{ fps: number, frames: number, width: number, height: number, motion: number[], focus: [number, number][], sound: number[] | null, contact?: number, own?: boolean }} ShotFacts */
+/** contact: o quadro do contato, quando quem filmou o sabe (camera.mjs): ali há um desenho limpo, e não o borrão do movimento. own: um vídeo da pessoa, que entra inteiro: quem corta é ela. */
 /** @typedef {{ src: number, from: number, to: number, n: number, hold?: number, zoom?: [number, number], at?: [number, number], shake?: [number, number], flash?: 'ink' | 'invert' | 'white' | 'black', lines?: number, grade?: number, fade?: 'in' | 'out' }} Step */
 /** @typedef {{ kind: 'whoosh' | 'hit' | 'charge' | 'tail' | 'glint' | 'low' | 'wind' | 'room', at: number, seconds: number, gain: number }} Effect */
 /** @typedef {{ src: number, at: number, from: number, seconds: number, gain: number, in: number, out: number }} Sound */
@@ -268,7 +268,7 @@ function dramaCut(plan, facts, edit, o) {
   // Quanto da fala de um plano termina sobre o rosto do seguinte. Só vale sobre alguém calado: a boca do seguinte não pode falar junto.
   const over = shots.map((s, i) => {
     const [t, next] = [talk[i], shots[i + 1]]
-    if (!t || !next || s.after === 'continue' || !next.cast.length || next.cast.every(id => id === s.line?.who)) return 0
+    if (!t || !next || facts[i].own || facts[i + 1].own || s.after === 'continue' || !next.cast.length || next.cast.every(id => id === s.line?.who)) return 0
     if (next.line && !talk[i + 1]) return 0
     const quiet = (talk[i + 1]?.from ?? dur[i + 1]) - 0.2
     const l = Math.min(OVER, (t.to - t.from) * 0.4, quiet)
@@ -292,15 +292,15 @@ function dramaCut(plan, facts, edit, o) {
       b = Math.min(dur[i], a + keep)
     }
     // O plano que continua do anterior começa no último quadro dele: tirar as pontas faria a ação saltar.
-    if (i && shots[i - 1].after === 'continue') a = 0
-    if (s.after === 'continue') b = dur[i]
+    if (facts[i].own || (i && shots[i - 1].after === 'continue')) a = 0
+    if (facts[i].own || s.after === 'continue') b = dur[i]
     if (b - a < 0.8) b = Math.min(dur[i], a + 0.8)
     const n = Math.max(1, Math.round((b - a) * edit.fps))
     const face = faceOf(facts[i])
     // Dentro de um plano longo de fala, um corte para mais perto, na pausa. O detalhe já está perto demais para isso.
-    const split = b - a > 2.3 && s.size !== 'extreme_close' ? pauseIn(facts[i].sound, a + (b - a) * 0.38, a + (b - a) * 0.66) : 0
+    const split = !facts[i].own && b - a > 2.3 && s.size !== 'extreme_close' ? pauseIn(facts[i].sound, a + (b - a) * 0.38, a + (b - a) * 0.66) : 0
     const first = split ? Math.round((split - a) * edit.fps) : n
-    const still = s.camera === 'static'
+    const still = s.camera === 'static' && !facts[i].own
     edit.steps.push({ src: i, from: r3(a), to: r3(split || b), n: first, ...(still ? { zoom: [1, 1.03], at: face } : {}) })
     if (split) edit.steps.push({ src: i, from: r3(split), to: r3(b), n: n - first, zoom: s.size === 'close' ? [1.18, 1.2] : [1.3, 1.33], at: [face[0], r3(Math.min(0.5, face[1] + 0.1))] }) // o rosto acima do meio: no meio, a legenda cobria a boca
     // O som do plano: a fala inteira, mesmo a parte que continua sobre o seguinte.
@@ -381,7 +381,11 @@ function animeCut(plan, facts, edit, o) {
       const push = o.calm ? 0.012 : 0.03
       step({ from: sec(c.frame + 1), to: sec(c.frame + 1), n: big ? 7 : 4, at: c.at, zoom: [1.1, 1.08], shake: [r3(side * push), r3(push * 0.7)], ...(big ? { lines: 0.5 } : {}) })
     }
-    if (f.contact !== undefined && (s.fx === 'strike' || s.fx === 'clash')) {
+    if (f.own) {
+      if (f.sound) edit.sounds.push({ src: i, at: now(), from: 0, seconds: r3(f.frames / f.fps), gain: 1, in: 0.03, out: 0.05 })
+      edit.steps.push({ src: i, from: 0, to: r3(end), n: frames(f.frames / f.fps) })
+      at += frames(f.frames / f.fps)
+    } else if (f.contact !== undefined && (s.fx === 'strike' || s.fx === 'clash')) {
       // O golpe inteiro, com o contato num desenho limpo: a corrida no tempo dela, um instante parado no contato e a queda, sem segurar
       // desenhos no meio: o movimento já é bom, e segurar o quadro inteiro parecia engasgo.
       const c = contactOf(f)

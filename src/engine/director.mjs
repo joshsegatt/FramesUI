@@ -691,8 +691,12 @@ const chosen = (doc, i) => (clipDue(doc, i) ? { ...doc, marks: marking(doc, [doc
  */
 export function withSheet(doc, id, file) {
   const uses = doc.plan.shots.flatMap((s, i) => (s.place === id || /** @type {any} */ (s).cast?.includes(id) ? [i] : []))
+  return { ...aged(doc, uses), sheets: { ...doc.sheets, [id]: file } }
+}
+/** Marca como velho o que já foi feito nestes planos, sem apagar nada. @template {Cut} D @param {D} doc @param {number[]} uses @returns {D} */
+function aged(doc, uses) {
   const old = { ...doc, marks: marking(doc, uses.map(i => doc.clips[i]), null) }
-  return { ...doc, sheets: { ...doc.sheets, [id]: file }, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
+  return { ...doc, marks: marking(old, uses.map(i => (continues(doc.plan, i) ? doc.clips : doc.frames)[i]), 'old'), film: undefined }
 }
 
 /**
@@ -731,16 +735,19 @@ export function withThing(doc, thing) {
 /**
  * As versões de um plano: cada mudança em palavras, ou refazer com o vídeo pronto, guarda o que havia (o texto do plano, o quadro e o
  * vídeo), para comparar e voltar. Ficam no próprio plano, então mover e apagar planos não precisa mexer aqui; `take` é a de agora.
- * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null, strayed?: boolean }} Version
+ * part: no Clipe, o trecho da música que a boca segue.
+ * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null, strayed?: boolean, part?: string }} Version
  */
 export const MAX_VERSIONS = 6
 /** @param {any} shot */
 const bare = ({ versions: _, take: __, ...rest }) => rest
+/** O trecho da música em que o plano canta, ou undefined onde nenhuma boca segue a música. @param {{ plan: { shots: any[], studio?: string }, song?: any }} doc @param {number} i */
+const partOf = (doc, i) => (doc.plan.studio === 'clip' && doc.plan.shots[i].sings ? [doc.song?.audioFile ?? doc.song?.audioName, doc.song?.start, songAt(doc.plan.shots, i)].join('|') : undefined)
 /** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[] }} doc @param {number} i @returns {Version[]} */
 export function versionsOf(doc, i) {
   const s = doc.plan.shots[i]
   if (!s) return []
-  const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i], ...(doc.clips[i] && doc.strayed?.[i] === doc.clips[i] ? { strayed: true } : {}) }] : []
+  const now = doc.frames[i] ? [{ n: s.take ?? 1, shot: bare(s), frame: doc.frames[i], clip: doc.clips[i], odd: doc.odd[i], ...(doc.clips[i] && doc.strayed?.[i] === doc.clips[i] ? { strayed: true } : {}), ...(doc.clips[i] && partOf(doc, i) ? { part: partOf(doc, i) } : {}) }] : []
   // Refazer que não deu em nada: a guardada é igual à de agora. O mesmo quadro com outra fala ou outro vídeo é outra versão.
   const is = (/** @type {Version} */ v) => JSON.stringify([v.shot, v.frame, v.clip])
   return [...(s.versions ?? []).filter((/** @type {Version} */ v) => !now.length || is(v) !== is(now[0])), ...now].sort((a, b) => a.n - b.n)
@@ -780,13 +787,23 @@ export function pickVersion(doc, i, n) {
   const to = all.find(v => v.n === n)
   if (!to || n === (/** @type {any} */ (doc.plan.shots[i]).take ?? 1)) return doc
   const put = (/** @type {(string | null)[]} */ list, /** @type {string | null} */ v) => list.map((x, k) => (k === i ? v : x))
+  const was = doc
   doc = keepNext(doc, i)
   const shot = { ...to.shot, after: doc.plan.shots[i].after, versions: all.filter(v => v !== to), take: n }
   const [frames, clips, odd] = [put(doc.frames, to.frame), put(doc.clips, to.clip), put(doc.odd, to.odd)]
   for (let k = i; doc.plan.shots[k]?.after === 'continue' && k + 1 < frames.length; k++) frames[k + 1] = clips[k + 1] = odd[k + 1] = null
   const strayed = to.strayed ? { strayed: put(doc.strayed ?? doc.clips.map(() => null), to.clip) } : {}
   // A versão pode ser de outro lugar: o que continuava dela, ou ela do anterior, vira corte, senão o roteiro inteiro é recusado.
-  return chosen({ ...doc, plan: { ...doc.plan, shots: tidyAfter(doc.plan.shots.map((s, k) => (k === i ? shot : s))) }, frames, clips, odd, ...strayed, film: undefined }, i)
+  const plan = { ...doc.plan, shots: tidyAfter(doc.plan.shots.map((s, k) => (k === i ? shot : s))) }
+  // Clipe: com outra duração, quem canta depois muda de lugar na música; e a boca da própria versão pode ser de outro trecho.
+  plan.shots.forEach((_, k) => {
+    const filmed = k === i ? to.part : partOf(was, k)
+    if (clips[k] && filmed && !isOwn(doc, clips[k]) && filmed !== partOf({ ...doc, plan }, k)) {
+      if (k !== i) plan.shots[k] = keepOne(was, k).plan.shots[k]
+      clips[k] = null
+    }
+  })
+  return chosen({ ...doc, plan, frames, clips, odd, ...strayed, film: undefined }, i)
 }
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */
@@ -887,11 +904,16 @@ export function dropOwn(doc, i) {
   return { ...next, frames: none(next.frames), odd: none(next.odd), clips: none(next.clips), film: undefined }
 }
 
-/** Muda um plano guardando a versão de agora, quando a mudança tira o quadro ou o vídeo dele. @template {Cut} D @param {D} doc @param {number} i @param {Partial<D['plan']['shots'][number]>} change @returns {D} */
-export function editKept(doc, i, change) {
-  const next = editShot(doc, i, change)
-  return (doc.frames[i] && !next.frames[i]) || (doc.clips[i] && !next.clips[i]) ? editShot(keepVersion(doc, i), i, change) : next
+/**
+ * Muda os planos guardando, em cada um que perde o quadro ou o vídeo com a mudança, a versão de agora. @template {Cut} D @param {D} doc @param {(doc: D) => D} change @returns {D}
+ */
+export function keepLost(doc, change) {
+  const next = change(doc)
+  const lost = doc.frames.flatMap((f, i) => ((f && !next.frames.includes(f)) || (doc.clips[i] && !next.clips.includes(doc.clips[i])) ? [i] : []))
+  return lost.length ? change(lost.reduce((d, i) => keepOne(d, i), doc)) : next
 }
+/** Muda um plano sem perder o que foi feito nele, nem nos que continuam dele. @template {Cut} D @param {D} doc @param {number} i @param {Partial<D['plan']['shots'][number]>} change @returns {D} */
+export const editKept = (doc, i, change) => keepLost(doc, d => editShot(d, i, change))
 
 /**
  * Troca a música do filme (null: sem trilha). No Clipe, os planos em que alguém canta são filmados de novo; nos outros, só a montagem.
@@ -900,12 +922,12 @@ export function editKept(doc, i, change) {
 export const withSong = (doc, song) => ({ ...doc, song, clips: doc.plan.studio === 'clip' ? doc.clips.map((c, i) => (doc.plan.shots[i].sings && !isOwn(doc, c) ? null : c)) : doc.clips, film: undefined })
 
 /**
- * Troca a foto do produto, ou a descrição dela, no Anúncio: os planos em que ele aparece são feitos de novo.
+ * Troca a foto do produto, ou a descrição dela, no Anúncio: o que foi feito com a de antes fica, marcado como velho.
  * @template {Cut & { product?: string }} D @param {D} doc @param {{ file?: string, look?: string }} to @returns {D}
  */
 export function withProduct(doc, to) {
-  const gone = (/** @type {(string | null)[]} */ list) => list.map((x, i) => (!isOwn(doc, x) && (/** @type {any} */ (doc.plan.shots[i]).product || (i > 0 && doc.plan.shots[i - 1].after === 'continue' && /** @type {any} */ (doc.plan.shots[i - 1]).product)) ? null : x))
-  return { ...doc, ...(to.file ? { product: to.file } : {}), plan: { ...doc.plan, ...(to.look !== undefined ? { product: to.look } : {}) }, frames: gone(doc.frames), odd: gone(doc.odd), clips: gone(doc.clips), film: undefined }
+  const uses = doc.plan.shots.flatMap((s, i) => (/** @type {any} */ (s).product ? [i] : []))
+  return { ...aged(doc, uses), ...(to.file ? { product: to.file } : {}), plan: { ...doc.plan, ...(to.look !== undefined ? { product: to.look } : {}) } }
 }
 
 /**

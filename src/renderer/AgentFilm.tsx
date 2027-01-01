@@ -554,7 +554,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
       )}
       {waiting && film.stage === 'script' && !!klein?.missing && (
         <div className="studio-klein">
-          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
+          {tr('The Studio needs FLUX.2 Klein for the script, the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
           {getKlein()}
         </div>
       )}

@@ -67,7 +67,7 @@ export function slideHost({ getEngine, boot, textBrain, agentBrain, askBrain, tr
       if (panorama === true && Number(slides) > MAX_PANORAMA) throw new Error(tr('A panorama has at most {0} slides.', MAX_PANORAMA))
       await boot()
       const brain = await textBrain('carousel')
-      if (!brain) throw new Error(tr('No local text model yet'))
+      if (!brain) throw new Error(tr('The text model that writes this is not on your computer yet. Download one in Settings > Performance.'))
       /** @type {Record<string, string>} */
       const what = { character: 'the person', product: 'the product', style: 'the style' }
       const system = carouselSystem({ lang: REPLY_LANGS[getLang()] ?? 'English', slides: Number(slides), anchors: [...new Set(anchors)].map(k => what[k]), panorama: panorama === true })

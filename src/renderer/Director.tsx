@@ -33,7 +33,7 @@ import {
 } from '@phosphor-icons/react'
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
-import { CAMERAS, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf, withMember } from '../engine/director.mjs'
+import { CAMERAS, keepLost, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf, withMember } from '../engine/director.mjs'
 import { carried, nextEpisode } from '../engine/series.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, SoundPick, TEMPO_NAMES, useCrew } from './StudioSet'
@@ -466,7 +466,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
       </div>
       {!!klein?.missing && (
         <div className="studio-klein">
-          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
+          {tr('The Studio needs FLUX.2 Klein for the script, the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
           {getKlein()}
         </div>
       )}
@@ -545,7 +545,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
           <h1>{studioName(kind)}</h1>
         </header>
         <div className="carousel-empty">
-          <p>{tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}</p>
+          <p>{tr('The Studio needs FLUX.2 Klein for the script, the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}</p>
           {getKlein('btn primary')}
         </div>
       </section>
@@ -599,6 +599,12 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
   // O clipe não passa do fim da música.
   const roof = kind === 'clip' && doc.song?.length ? Math.min(filmRoof(kind), Math.floor(doc.song.length - doc.song.start)) : filmRoof(kind)
   const change = (fn: (d: FilmDoc) => FilmDoc) => patch(doc.id, fn)
+  /** Tirar um plano com algo feito pergunta antes: as versões dele saem junto. */
+  const removeShot = async (i: number) => {
+    if ((doc.frames[i] || doc.clips[i]) && !(await confirmDelete({ title: tr('Remove shot {0}?', num(i + 1)), text: [tr('The shot and its other versions leave the film. Their pictures and videos stay in the History.')], action: tr('Remove') }))) return
+    change(x => keepLost(x, d => dropShot(d, i)))
+    setPick({ kind: 'film' })
+  }
   // Continuar só com o seguinte no mesmo lugar (o último plano sempre corta).
   const canContinue = (i: number) => i + 1 < plan.shots.length && plan.shots[i + 1].place === plan.shots[i].place
 
@@ -770,7 +776,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                   }}
                   onDrop={e => {
                     e.preventDefault()
-                    if (drag) change(x => moveShot(x, drag.from, i))
+                    if (drag) change(x => keepLost(x, d => moveShot(d, drag.from, i)))
                     setDrag(null)
                     setPick({ kind: 'shot', i })
                   }}
@@ -804,7 +810,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                       className="desk-link"
                       data-after={s.after}
                       disabled={busy || (s.after === 'cut' && !canContinue(i))}
-                      onClick={() => change(x => editShot(x, i, { after: s.after === 'continue' ? 'cut' : 'continue' }))}
+                      onClick={() => change(x => editKept(x, i, { after: s.after === 'continue' ? 'cut' : 'continue' }))}
                       aria-label={s.after === 'continue' ? tr('Shot {0} continues into shot {1}: click to cut', num(i + 1), num(i + 2)) : tr('Cut from shot {0} to shot {1}: click to continue', num(i + 1), num(i + 2))}
                       title={s.after === 'cut' && !canContinue(i) ? tr('Only a cut: the next shot is in another place') : s.after === 'continue' ? tr('Continues: the next shot starts on the last frame of this one. Click to cut.') : tr('Cut. Click to continue into the next shot.')}
                     >
@@ -826,22 +832,22 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
               <div className="desk-panel-head">
                 <h2>{tr('Shot {0}', num(shot.i + 1))}</h2>
                 <div className="desk-tools">
-                  <button className="icon-btn" onClick={() => (change(x => moveShot(x, shot.i, shot.i - 1)), setPick({ kind: 'shot', i: shot.i - 1 }))} disabled={busy || shot.i === 0} aria-label={tr('Move left')} title={tr('Move left')}>
+                  <button className="icon-btn" onClick={() => (change(x => keepLost(x, d => moveShot(d, shot.i, shot.i - 1))), setPick({ kind: 'shot', i: shot.i - 1 }))} disabled={busy || shot.i === 0} aria-label={tr('Move left')} title={tr('Move left')}>
                     <CaretLeftIcon size={15} />
                   </button>
-                  <button className="icon-btn" onClick={() => (change(x => moveShot(x, shot.i, shot.i + 1)), setPick({ kind: 'shot', i: shot.i + 1 }))} disabled={busy || shot.i === plan.shots.length - 1} aria-label={tr('Move right')} title={tr('Move right')}>
+                  <button className="icon-btn" onClick={() => (change(x => keepLost(x, d => moveShot(d, shot.i, shot.i + 1))), setPick({ kind: 'shot', i: shot.i + 1 }))} disabled={busy || shot.i === plan.shots.length - 1} aria-label={tr('Move right')} title={tr('Move right')}>
                     <CaretRightIcon size={15} />
                   </button>
                   <button
                     className="icon-btn"
-                    onClick={() => (change(x => duplicateShot(x, shot.i)), setPick({ kind: 'shot', i: shot.i + 1 }))}
+                    onClick={() => (change(x => keepLost(x, d => duplicateShot(d, shot.i))), setPick({ kind: 'shot', i: shot.i + 1 }))}
                     disabled={busy || plan.shots.length >= shotRoof(kind) || total + shot.s.seconds > roof}
                     aria-label={tr('Duplicate')}
                     title={tr('Duplicate')}
                   >
                     <CopySimpleIcon size={15} />
                   </button>
-                  <button className="icon-btn" onClick={() => (change(x => dropShot(x, shot.i)), setPick({ kind: 'film' }))} disabled={busy || plan.shots.length <= 2} aria-label={tr('Remove shot {0}', num(shot.i + 1))} title={tr('Remove shot {0}', num(shot.i + 1))}>
+                  <button className="icon-btn" onClick={() => void removeShot(shot.i)} disabled={busy || plan.shots.length <= 2} aria-label={tr('Remove shot {0}', num(shot.i + 1))} title={tr('Remove shot {0}', num(shot.i + 1))}>
                     <TrashIcon size={15} />
                   </button>
                 </div>

@@ -265,11 +265,12 @@ test('voltar a uma versão de outro lugar põe corte onde continuar não vale', 
   assert.deepEqual(pickVersion(doc, 0, 1).plan.shots.map((/** @type {any} */ x) => [x.place, x.after]), [['rua', 'cut'], ['cozinha', 'cut']])
 })
 
-test('Anúncio: trocar a foto refaz só os planos do produto e o que continua deles', () => {
+test('Anúncio: trocar a foto ou o texto do produto guarda o que foi feito e marca só os planos dele', () => {
   const shot = (/** @type {boolean} */ product, after = 'cut') => ({ place: 'p1', seconds: 3, product, after })
   const doc = { product: 'a.png', plan: { studio: 'ad', product: 'frasco', shots: [shot(false), shot(true, 'continue'), shot(false), shot(false)] }, frames: ['q0', 'q1', 'q2', 'q3'], odd: [null, null, null, null], clips: ['v0', 'v1', 'v2', 'v3'], film: 'f' }
   const done = withProduct(/** @type {any} */ (doc), { file: 'b.png' })
-  assert.deepEqual([done.product, done.plan.product, done.frames, done.clips, done.film], ['b.png', 'frasco', ['q0', null, null, 'q3'], ['v0', null, null, 'v3'], undefined])
+  assert.deepEqual([done.product, done.plan.product, done.frames, done.clips, done.film], ['b.png', 'frasco', doc.frames, doc.clips, undefined])
+  assert.deepEqual(doc.frames.map((_, i) => clipDue(done, i)), [false, true, false, false])
   assert.equal(withProduct(/** @type {any} */ (doc), { look: 'lata' }).product, 'a.png')
 })
 

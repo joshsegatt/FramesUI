@@ -209,7 +209,7 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
       if (Number(seconds) > filmRoof(studio)) throw new Error(tr('Invalid request.'))
       await boot()
       const brain = await textBrain('director')
-      if (!brain) throw new Error(tr('No local text model yet'))
+      if (!brain) throw new Error(tr('The text model that writes this is not on your computer yet. Download one in Settings > Performance.'))
       // Os elementos escolhidos com "@" vêm do arquivo, não da tela: só o id conta.
       const all = readElements()
       const picked = /** @type {any[]} */ (elements).map(e => all.find(x => x.id === e?.id)).filter(e => !!e)
@@ -374,7 +374,7 @@ export function directorHost({ data, inputDir, installed, boot, getEngine, agent
     async ({ plan: raw, piece, words }) => {
       await boot()
       const brain = await textBrain('director')
-      if (!brain) throw new Error(tr('No local text model yet'))
+      if (!brain) throw new Error(tr('The text model that writes this is not on your computer yet. Download one in Settings > Performance.'))
       const plan = await filmPlan(raw, null)
       /** @type {import('./filmchange.mjs').Piece} */
       const at = piece?.kind === 'film' ? { kind: 'film' } : piece?.kind === 'shot' ? { kind: /** @type {const} */ ('shot'), shot: Number(piece.shot) } : { kind: piece?.kind === 'places' ? /** @type {const} */ ('places') : /** @type {const} */ ('cast'), id: String(piece?.id ?? '') }
