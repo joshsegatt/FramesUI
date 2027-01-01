@@ -47,7 +47,7 @@ const PATHS = new RegExp(
 )
 
 // Entre aspas o caminho acaba na aspa: uma pasta com espaço no nome não deixa o resto dela de fora.
-const QUOTED = new RegExp(`(['"])(?:[A-Za-z]:${SEP}(?!(?:Windows|Program Files(?: \\(x86\\))?|ProgramData|Users${SEP}[^\\\\/'"]+${SEP}AppData)${SEP})|\\\\{2,4}(?=[^\\\\\\s]))(?:(?!\\1(?!\\p{L}))[^\\r\\n\u0001])*\\1`, 'gu')
+const QUOTED = new RegExp(`(['"])(?:[A-Za-z]:${SEP}(?!(?:Windows|Program Files(?: \\(x86\\))?|ProgramData|Users${SEP}[^\\\\/'"]+${SEP}AppData)${SEP})|\\\\{2,4}(?=[^\\\\\\s])|/(?:media|mnt)/|/home/[^/'"]+/(?!\\.))(?:(?!\\1(?!\\p{L}))[^\\r\\n\u0001])*\\1`, 'gu')
 
 /** @param {string} text @param {string} homedir */
 function nameless(text, homedir) {

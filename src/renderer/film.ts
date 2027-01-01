@@ -416,8 +416,10 @@ export function filmRunner(deps: FilmDeps) {
       return false
     }
     const people = d.plan.cast.filter(c => c.photo && list.some(i => d.plan.shots[i].cast.includes(c.id))).map(c => c.name)
-    // O primeiro quadro é a própria foto da pessoa, ou o fim do vídeo dela: sai do PC como está.
-    const own = list.filter(i => isOwn(d, d.frames[i]) || (continues(d.plan, i) && isOwn(d, d.clips[i - 1])))
+    // O primeiro quadro é a própria foto da pessoa, ou o fim de um vídeo dela ou filmado a partir da foto: quem está nela sai do PC.
+    const shows = (i: number): boolean => isOwn(d, d.frames[i]) || (continues(d.plan, i) && (isOwn(d, d.clips[i - 1]) || shows(i - 1)))
+    const own = list.filter(shows)
+    const product = cams.some(c => shotPictures(c.m!, d.plan.shots[c.i], d).some(p => p.kind === 'product'))
     const total = cams.reduce((s, c) => s + (shotCost(c.m!, d.plan.shots[c.i], d) ?? 0), 0)
     // O teto do filme, antes da pergunta. O processo principal confere de novo em cada pedido, e só ele sabe se este é o mesmo que ficou
     // sem resposta: aqui a dúvida não barra, senão a pessoa teria de subir o teto para receber o que talvez já pagou.
@@ -442,6 +444,7 @@ export function filmRunner(deps: FilmDeps) {
         }),
         tr('You pay OpenRouter for each video. The frame, the sheets of the cast and the text of the shot go to OpenRouter and to the company of the model.'),
         ...own.map(i => tr('Shot {0} starts from your own photo or video: that picture goes along too.', num(i + 1))),
+        ...(product ? [tr('The photo of the product goes along too.')] : []),
         ...(people.length ? [tr('The photo of {0} stays on this computer. The drawings made from it and a written description of the person (age, hair) go with the shot.', people.join(', '))] : []),
         tr('A video that was accepted cannot be canceled.'),
       ],

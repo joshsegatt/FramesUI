@@ -422,8 +422,8 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const frames = files(doc?.frames, kept.map(v => v.frame))
   const clips = files(doc?.clips, kept.map(v => v.clip))
   const paid = clips.filter(c => history.some(e => e.file === c && e.tool === 'cloud')).length
-  // Um vídeo pago a caminho segura a mudança: enquanto a pergunta espera, o filme fica sabendo quando ele chega.
-  const coming = all && !!doc?.orders?.some(o => !!o)
+  // Um vídeo pago a caminho segura toda mudança, também a de um filme pronto pedido na mesa: aqui o filme fica sabendo quando ele chega.
+  const coming = onTheWay(doc)
   useEffect(() => (coming && film.id ? watchOrders(film.id, () => {}) : undefined), [coming, film.id])
   const waiting = state === 'ready' && !all
   const running = state === 'running'
