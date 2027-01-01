@@ -185,6 +185,8 @@ export function App() {
   }, [])
   // O que falhou fora do palco (Histórico, Agente): fica na tela até a pessoa fechar.
   const [alarm, setAlarm] = useState('')
+  // O filme ou o carrossel que ainda não chegou ao disco, à parte: outra falha, ou apagar no Histórico, não tira este aviso.
+  const [unsaved, setUnsaved] = useState('')
 
   // Aviso de fim para o leitor de tela (a linha de status só fala no começo, a cada 25% e no fim).
   const [announce, setAnnounce] = useState('')
@@ -418,10 +420,8 @@ export function App() {
       serveAgents({ history: () => historyNow.current, enqueue: run => setRuns(list => [...list, run]), leave, onResults: addSaved }),
       window.api.onCloud(ev => 'error' in ev && setAlarm(ev.error)),
       onUnsaved(why => {
-        const text = tr('Your last changes are not saved yet. FramesUI keeps trying; do not close it.')
-        if (why) return setAlarm(`${text} ${why}`)
-        setAlarm(now => (now.startsWith(text) ? '' : now))
-        say(tr('Your changes are saved.'))
+        setUnsaved(why ? `${tr('Your last changes are not saved yet. FramesUI keeps trying; do not close it.')} ${why}` : '')
+        if (!why) say(tr('Your changes are saved.'))
       }),
       window.api.onOpen(e => openRef.current(e)),
       window.api.onRecipe(takeRecipe),
@@ -2054,10 +2054,10 @@ export function App() {
     >
       <AgentAsks />
       <ConfirmHost />
-      {alarm && (
+      {(unsaved || alarm) && (
         <div className="toast alarm" role="alert">
-          <span>{alarm}</span>
-          <button className="btn small" onClick={() => setAlarm('')}>
+          <span>{[unsaved, alarm].filter(Boolean).join('\n')}</span>
+          <button className="btn small" onClick={() => (setUnsaved(''), setAlarm(''))}>
             {tr('Close')}
           </button>
         </div>
