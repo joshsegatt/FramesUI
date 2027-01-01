@@ -172,7 +172,13 @@ try {
   steps.widgets_values[k] = 'increment'
   steps.widgets_values[k - 1] = 40
   const seedOf = `document.querySelector('.react-flow__node[data-id="${steps.id}"] .fnode-seed input').value`
-  await drop('soma um.json', doc)
+  // Em qualquer página, também nas que não recebem foto: o arquivo de fluxo abre no editor.
+  await js(`document.querySelector('.nav-item:has([data-icon=history])').click()`)
+  await waitFor('Histórico', `!document.querySelector('.flow')?.offsetParent`, 10)
+  for (const type of ['dragover', 'drop']) {
+    await js(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify(doc))}], 'soma um.json', { type: 'application/json' })); document.querySelector('.app').dispatchEvent(new DragEvent('${type}', { bubbles: true, cancelable: true, dataTransfer: dt })) })()`)
+    await sleep(200)
+  }
   await waitFor('fluxo da seed', `document.querySelector('.flow-tab[data-on]')?.innerText.includes('soma um') && ${seedOf} === '40'`, 15)
   await js(`(() => { const i = document.querySelector('.flow-times input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '3'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await sleep(200)

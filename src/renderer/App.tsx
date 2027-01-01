@@ -1474,8 +1474,9 @@ export function App() {
     }
   }
   const takePhoto = (file: File | undefined) => {
-    if (!file || !dropText) return
-    if (/\.(json|frames)$/i.test(file.name)) return void openFlowFile(file)
+    if (!file) return
+    if (boot && /\.(json|frames)$/i.test(file.name)) return void openFlowFile(file)
+    if (!dropText) return
     if (view === 'agent') return void photoForAgent(file)
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))
@@ -2048,7 +2049,9 @@ export function App() {
       // O navegador não avisa o fim quando a miniatura arrastada saiu da tela; durante um arraste não há pointermove.
       onPointerMove={() => (ownDrag.current = false)}
       onDragOver={e => {
-        if (ownDrag.current || !dropText || !e.dataTransfer.types.includes('Files')) return
+        // Um arquivo de fluxo serve em toda página. Antes de soltar só se sabe o tipo, e o .frames não tem nenhum.
+        const flow = boot && view !== 'flow' && [...e.dataTransfer.items].some(i => i.kind === 'file' && ['', 'application/json'].includes(i.type))
+        if (ownDrag.current || !(dropText || flow) || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDragging(true)
       }}

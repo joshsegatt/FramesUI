@@ -305,7 +305,11 @@ export function runnable(nodes, edges, catalog) {
       const wants = portsOf(nodes.find(n => n.id === e.target)).find(p => `i:${p[0]}` === e.targetHandle)?.[1] ?? type
       const first = (/** @type {(t: string) => boolean} */ fits) => ports.flatMap(p => (fits(p[1]) && wired(p[0])) || [])[0]
       const src = !type ? undefined : ports[k] && compatible(ports[k][1], type) && compatible(ports[k][1], wants) ? wired(ports[k][0]) : (first(t => t === wants) ?? first(t => compatible(t, wants) && compatible(t, type)))
-      return src ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
+      // Uma porta de qualquer tipo não muda o que chega por ela: a imagem que entra não serve ao texto de quem recebe.
+      const from = byId.get(src?.source ?? '')
+      const at = Number(src?.sourceHandle.slice(1))
+      const comes = (catalog[from?.type ?? '']?.outputs[at]?.type ?? from?.io?.outputs[at]) || '*'
+      return src && compatible(comes, wants ?? '*') ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
     })
   }
   const live = nodes.filter(n => n.mode !== 4 && !isVirtual(n.id))

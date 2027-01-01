@@ -137,4 +137,9 @@ test('a chave de reescrever com o texto escrito nela mesma: é ele que a pessoa 
   const { prompt } = appPrompt(spec, { text: 'um farol' })
   assert.ok(prompt[id])
   assert.deepEqual([prompt.pick.inputs.on_false, prompt.pick.inputs.switch], ['um farol', false])
+  // Sem um amostrador para dizer qual é o texto, outro campo longo do fluxo não toma o lugar do que está na chave.
+  const loose = { note: { class_type: 'TextGenerateX', inputs: { prompt: 'you rewrite prompts' } }, pick: { class_type: 'ComfySwitchNode', inputs: { switch: true, on_false: 'a castle', on_true: ['note', 0] } }, out: { class_type: 'SaveImage', inputs: { images: ['pick', 0], filename_prefix: 'x' } } }
+  const open = appSpec(loose, swaps)
+  assert.deepEqual(open.controls.filter(c => c.kind === 'text').map(c => [c.node, c.value]), [['pick', 'a castle']])
+  assert.equal(appPrompt(open, { text: 'um farol' }).prompt.pick.inputs.on_false, 'um farol')
 })

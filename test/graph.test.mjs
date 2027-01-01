@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { txt2img } from '../src/engine/client.mjs'
 import { toWorkflow } from '../src/renderer/flow/export.mjs'
-import { compatible, defaultValues, feeds, fromPrompt, parseCatalog, portFor, toPrompt } from '../src/renderer/flow/graph.mjs'
+import { runnable, compatible, defaultValues, feeds, fromPrompt, parseCatalog, portFor, toPrompt } from '../src/renderer/flow/graph.mjs'
 import { importFlow } from '../src/renderer/flow/import.mjs'
 
 // Recorte real do /object_info do motor.
@@ -236,6 +236,9 @@ test('nó pulado: cada saída recebe a entrada da mesma posição, e o negativo 
 test('nó pulado que aceita qualquer tipo, ou que repete o que entra, deixa passar', () => {
   const text = [at('t', 'CLIPTextEncode'), at('a', 'PreviewAny', {}, 4), at('b', 'PreviewAny')]
   assert.deepEqual(toPrompt(text, [wire('t', 0, 'a', 'source'), wire('a', 0, 'b', 'source')], known).prompt.b.inputs.source, ['t', 0])
+  // A imagem passa pela porta de qualquer tipo, mas não serve ao texto de quem recebe: fica o texto escrito no nó.
+  const photo = runnable([at('i', 'LoadImage'), at('a', 'PreviewAny', {}, 4), at('t', 'CLIPTextEncode', { text: 'um farol' })], [wire('i', 0, 'a', 'source'), wire('a', 0, 't', 'text')], known)
+  assert.deepEqual(photo.edges, [])
   const blur = toPrompt([at('i', 'LoadImage'), at('x', 'ImageBlur', {}, 4), at('s', 'SaveImage')], [wire('i', 0, 'x', 'image'), wire('x', 0, 's', 'images')], known)
   assert.deepEqual([blur.errors, blur.prompt.s.inputs.images], [{}, ['i', 0]])
 })

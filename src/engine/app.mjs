@@ -164,8 +164,10 @@ export function appSpec(template, objectInfo) {
     controls.push({ id: 'text', kind: 'text', label: tr('Description'), node: idOf(positive), field: /** @type {string} */ (textField(positive)), value: String(valueOf(prompt, positive.inputs[/** @type {string} */ (textField(positive))]) ?? '') })
   } else {
     // Sem texto ligado ao amostrador: o que a chave de reescrever recebe; senão, o primeiro campo de texto longo do fluxo.
+    const typed = rewriteSwitches(prompt).find(n => typeof n.inputs.on_false === 'string')
+    if (typed) controls.push({ id: 'text', kind: 'text', label: tr('Description'), node: idOf(typed), field: 'on_false', value: typed.inputs.on_false })
     const direct = rewriteSwitches(prompt).flatMap(n => (isLink(n.inputs.on_false) ? [/** @type {[string, number]} */ (n.inputs.on_false)[0]] : []))
-    for (const [id, n] of [...direct.map(id => /** @type {const} */ ([id, prompt[id]])), ...Object.entries(prompt)]) {
+    for (const [id, n] of typed ? [] : [...direct.map(id => /** @type {const} */ ([id, prompt[id]])), ...Object.entries(prompt)]) {
       const def = catalog[n.class_type]
       const field = def?.inputs.find(i => i.widget?.kind === 'text' && i.widget.multiline && typeof n.inputs[i.name] === 'string')?.name
       if (field) {
