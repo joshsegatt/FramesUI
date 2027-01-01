@@ -2634,5 +2634,11 @@
   "Your files may be in another folder": "Vos fichiers sont peut-être dans un autre dossier",
   "Use this folder": "Utiliser ce dossier",
   "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Vos images, vos modèles et le moteur étaient dans {0}, et ce dossier n’y est plus. Il y a un dossier FramesUI avec un historique dans {1} : si le disque a seulement changé de lettre, ou si vous avez déplacé le dossier, c’est celui-ci.",
-  "If it is on a drive that is not connected, connect it and try again.": "S’il est sur un disque non connecté, connectez-le et réessayez."
+  "If it is on a drive that is not connected, connect it and try again.": "S’il est sur un disque non connecté, connectez-le et réessayez.",
+  "Paid videos of this film are on their way. Change it after they arrive.": "Des vidéos payantes de ce film sont en route. Modifiez-le quand elles seront arrivées.",
+  "Shot {0} starts from your own photo or video: that picture goes along too.": "Le plan {0} commence par votre propre photo ou vidéo : cette image est envoyée aussi.",
+  "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Une vidéo payante est encore en cours de demande. Si vous fermez maintenant, elle peut être facturée sans vous parvenir.",
+  "Sending the request: keep FramesUI open until it is accepted.": "Envoi de la demande : laissez FramesUI ouvert jusqu’à ce qu’elle soit acceptée.",
+  "The photo of the product goes along too.": "La photo du produit est envoyée aussi.",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Acceptée, mais pas encore enregistrée sur cet ordinateur : laissez FramesUI ouvert."
 }

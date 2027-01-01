@@ -127,7 +127,12 @@ export const stopFilm = (id: string) => {
 }
 export const isStopped = (id: string) => stops.has(id)
 
-export type Waits = Record<string, { state: string; pct?: number | null; paused?: string | null }>
+export type Waits = Record<string, { state: string; pct?: number | null; paused?: string | null; sending?: boolean; loose?: boolean }>
+/** Por que ainda não dá para fechar o app com estes pedidos pagos a caminho. null: pode, todos foram aceitos e estão no disco. */
+export const keepOpen = (orders: (string | null)[], waits: Waits) => {
+  const asked = orders.flatMap(o => (o ? [waits[o]] : []))
+  return asked.some(w => w?.loose) ? tr('Accepted, but it could not be saved on this computer yet: keep FramesUI open.') : asked.some(w => !w || w.sending) ? tr('Sending the request: keep FramesUI open until it is accepted.') : null
+}
 const checks = new Map<string, Promise<void>>()
 /** Os vídeos pagos que chegaram já foram conferidos: quem conta o resultado espera por isto. */
 export const checked = (id: string) => checks.get(id) ?? Promise.resolve()
@@ -416,6 +421,10 @@ export function filmRunner(deps: FilmDeps) {
       return false
     }
     const people = d.plan.cast.filter(c => c.photo && list.some(i => d.plan.shots[i].cast.includes(c.id))).map(c => c.name)
+    // O primeiro quadro é a própria foto da pessoa, ou o fim de um vídeo dela ou filmado a partir da foto: quem está nela sai do PC.
+    const shows = (i: number): boolean => isOwn(d, d.frames[i]) || (continues(d.plan, i) && (isOwn(d, d.clips[i - 1]) || shows(i - 1)))
+    const own = list.filter(shows)
+    const product = cams.some(c => shotPictures(c.m!, d.plan.shots[c.i], d).some(p => p.kind === 'product'))
     const total = cams.reduce((s, c) => s + (shotCost(c.m!, d.plan.shots[c.i], d) ?? 0), 0)
     // O teto do filme, antes da pergunta. O processo principal confere de novo em cada pedido, e só ele sabe se este é o mesmo que ficou
     // sem resposta: aqui a dúvida não barra, senão a pessoa teria de subir o teto para receber o que talvez já pagou.
@@ -439,6 +448,8 @@ export function filmRunner(deps: FilmDeps) {
           return `${tr('Shot {0}', num(c.i + 1))}: ${c.m!.name}, ${usd(shotCost(c.m!, d.plan.shots[c.i], d) ?? 0)}${warn && `. ${warn}`}`
         }),
         tr('You pay OpenRouter for each video. The frame, the sheets of the cast and the text of the shot go to OpenRouter and to the company of the model.'),
+        ...own.map(i => tr('Shot {0} starts from your own photo or video: that picture goes along too.', num(i + 1))),
+        ...(product ? [tr('The photo of the product goes along too.')] : []),
         ...(people.length ? [tr('The photo of {0} stays on this computer. The drawings made from it and a written description of the person (age, hair) go with the shot.', people.join(', '))] : []),
         tr('A video that was accepted cannot be canceled.'),
       ],

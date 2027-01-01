@@ -967,7 +967,7 @@ declare global {
   filmCost(film: string): Promise<FilmCost>
   filmCap(film: string, cap: number | null): Promise<FilmCost>
   directorCloud(input: { film: string; plan: FilmPlan; format: FilmFormat; shot: number; order: string; sheets: Record<string, string>; product?: string; pictures: Uint8Array[]; cost: number }): Promise<void>
-  directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; seconds?: number; pct?: number | null; paused?: string | null }>>
+  directorOrders(orders: string[]): Promise<Record<string, { state: 'making' | 'ready' | 'lost'; file?: string; seconds?: number; pct?: number | null; paused?: string | null; sending?: boolean; loose?: boolean }>>
   films(): Promise<FilmDoc[]>
   filmSave(input: { doc: FilmDoc }): Promise<void>
   filmDelete(input: { id: string }): Promise<void>

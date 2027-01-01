@@ -141,7 +141,17 @@ try {
   const covered = await js(SCAN)
   fail(!covered.length, `Pergunta do preço: ${covered.join(' | ')}`)
   await shot('221-pergunta-com-foto')
+  // Enquanto o OpenRouter não responde, a mesa não diz que dá para fechar.
+  let answer = () => {}
+  s.hold = new Promise(done => (answer = () => done()))
   await click('.confirm-box[open] .btn.primary')
+  await waitFor('o plano sendo pedido', `!!document.querySelector('[data-order]')`, 30)
+  await click('[data-order]')
+  await waitFor('a mesa pede para não fechar', `/deixe o FramesUI aberto/.test(document.querySelector('.desk-order small')?.innerText ?? '')`, 15)
+  s.hold = null
+  answer()
+  await waitFor('aceito: pode fechar', `/pode fechar/i.test(document.querySelector('.desk-order small')?.innerText ?? '')`, 15)
+  await click('.desk-total') // o custo fica no painel do filme
   await waitFor('três a caminho', `/1,20/.test(document.querySelector('.film-budget [data-waiting]')?.innerText ?? '')`, 60)
   fail(s.asked === 5, `Foram ${s.asked} pedidos, e não 5.`)
   await js(`document.querySelector('.film-budget').scrollIntoView({ block: 'center' })`)
