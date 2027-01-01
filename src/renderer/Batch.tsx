@@ -75,13 +75,6 @@ export function Batch({ upscaler, cutter, editor, downloads }: Props) {
   const info = tool === 'upscale' ? (engine === 'gan' && upscaler?.gan ? upscaler.gan : upscaler) : tool === 'cutout' ? cutter : editor
   const toGet = info && (tool === 'edit' ? editor!.toGet : info.size)
   const download = info ? downloads[info.template] : undefined
-  useEffect(
-    () =>
-      window.api.onDownload(ev => {
-        if ('error' in ev && ev.template === info?.template) setError(ev.error)
-      }),
-    [info?.template],
-  )
 
   const pick = async () => {
     setPicking(true)

@@ -4,7 +4,7 @@
 // mesmo documento: o filme abre na mesa a qualquer momento, e o que muda lá aparece aqui.
 // Modelo pago só depois do preço aceito numa janela, em qualquer modo.
 import { ArrowClockwiseIcon, CheckIcon, FilmSlateIcon, PencilSimpleIcon, SparkleIcon, StopIcon, WarningIcon } from '@phosphor-icons/react'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { clipDue, continues, editKept, editShot, filmsHere, frameDue, keepVersion, filmRoof, graveShots, pickVersion, refilm, verdictOf, versionsOf, withMember } from '../engine/director.mjs'
 import { isOwn } from '../engine/own.mjs'
 import { filmLength } from '../engine/trim.mjs'
@@ -15,7 +15,7 @@ import { needsLine } from './needs'
 import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
-import { secs } from './fit'
+import { gbs, secs } from './fit'
 import { SIZE_NAMES } from './StudioKit'
 import { CrewChip, setChanges } from './StudioSet'
 import type { AgentTurn } from './AgentChat'
@@ -391,14 +391,15 @@ interface CardProps {
   onChangeScript: () => void
   onStop: () => void
   onStudio: (doc: FilmDoc) => void
-  onDownloadKlein: () => void
+  /** Baixar o FLUX.2 Klein: o botão com o tamanho ou, baixando, o andamento. */
+  getKlein: (className?: string) => ReactNode
   onCloud: () => void
   onError: (text: string) => void
   /** O quadro ao lado já mostra o elenco, os planos e o filme: aqui fica só a conversa. */
   onBoard: boolean
 }
 
-export function FilmCard({ turn, film, last, blocked, now, history, klein, crew, onAnswer, onProceed, onKeep, onRedo, onChangeScript, onStop, onStudio, onDownloadKlein, onCloud, onError, onBoard }: CardProps) {
+export function FilmCard({ turn, film, last, blocked, now, history, klein, crew, onAnswer, onProceed, onKeep, onRedo, onChangeScript, onStop, onStudio, getKlein, onCloud, onError, onBoard }: CardProps) {
   const doc = useSyncExternalStore(subscribe, () => (film.id ? docNow(film.id) : null))
   // A conversa de outro dia: o filme vem do disco. false: a pessoa o apagou no Studio.
   const [there, setThere] = useState(true)
@@ -552,12 +553,10 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
         </p>
       )}
       {waiting && film.stage === 'script' && !!klein?.missing && (
-        <p className="studio-klein">
-          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
-          <button type="button" className="btn small" onClick={onDownloadKlein}>
-            {tr('Download')}
-          </button>
-        </p>
+        <div className="studio-klein">
+          {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', gbs(klein.toGet))}
+          {getKlein()}
+        </div>
       )}
       {waiting && film.stage === 'board' && doc && plan && (
         <div className="agent-film-crew">

@@ -117,6 +117,8 @@ try {
     await js(`document.querySelector('.desk-page').dataset.format = '${format}'; document.querySelector('main.work').scrollTop = 0`)
     await sleep(400)
     const [player, line, panel] = [await box('.desk-preview'), await box('.desk-time'), await box('.desk-panel')]
+    const media = await box('.desk-preview :is(video, img)')
+    fail(media.top >= player.top - 1 && media.bottom <= player.bottom + 1, `${width} ${format}: o plano passa da caixa e sai cortado: ${JSON.stringify({ player, media })}`)
     fail(player.width > panel.width * 1.7 && player.left < panel.left && line.bottom <= height, `${width} ${format}: ${JSON.stringify({ player, line, panel })}`)
     await app.shot(`219-mesa-${width}-${format.replace(':', 'x')}`)
   }

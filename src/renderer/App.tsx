@@ -15,7 +15,7 @@ import { thumbNames } from './thumbnames'
 import { useTrash } from './trash'
 import { message } from './message'
 import { onUnsaved } from './saving'
-import { AppPanel, EditPanel, fill, FORMATS, ModelField, RefsField, SeedField, VIDEO_FORMATS, VideoPanel } from './Panels'
+import { AppPanel, EditPanel, fill, FORMATS, Get, ModelField, RefsField, SeedField, VIDEO_FORMATS, VideoPanel } from './Panels'
 import { GetModel, useTextModels } from './TextModels'
 import { TABS, TopBar, type View } from './TopBar'
 import { VIDEO_TEMPLATE, VideoGate } from './VideoGate'
@@ -28,6 +28,7 @@ import { Extensions } from './Extensions'
 import { Models } from './Models'
 import { useFromTop } from './scroll'
 import { asPng, type Photo } from './photo'
+import { videoFormatOf } from '../engine/agent.mjs'
 import { facts, Gallery, inputSrc, modelLabel, shapeOf, src, Thumb } from './Gallery'
 import { fitOf as fitOf_, gbs, modelName, size, starterOf } from './fit'
 import { awayFrom, backTo, NO_AWAY, newRun, onRunEvent, runState, type Away, type Run } from './queue'
@@ -70,10 +71,11 @@ const SAMPLER_NAMES: Record<string, string> = {
   fast: msg('Fast'),
 }
 
-// Mensagem do motor quando o usuário cancela (client.mjs).
+// As mensagens de quando o usuário cancela: a do motor (client.mjs) e a do download.
 const CANCELED = msg('Generation canceled.')
-/** Estas páginas dizem elas mesmas qual download parou. */
-const ownsDownloads = (view: View) => view === 'models' || view === 'templates'
+const STOPPED = msg('Download canceled. Click Download to continue where it stopped.')
+/** Já há onde ler que o download falhou: a página Modelos, ou o botão dele à vista (GetModel; a outra aba de Ajustes o esconde). O editor de nós guarda o dele para quando a pessoa voltar. */
+const tellsDownload = (view: View, name: string) => name === 'flow' || view === 'models' || [...document.querySelectorAll<HTMLElement>('[data-get]')].some(e => e.dataset.get === name && e.checkVisibility())
 const snap = (n: number) => Math.max(512, Math.round(n / 64) * 64)
 
 /** O que o motor está fazendo antes de ligar. Atualizar não é instalar: quem já usa o app lia "Só na primeira vez". */
@@ -474,7 +476,6 @@ export function App() {
       else {
         setVideoDl(null)
         if ('done' in ev) setVideoLanding(true)
-        if ('error' in ev && !ownsDownloads(viewNow.current)) setError(ev.error, 'video')
         window.api.videoStatus().then(setVideoStatus).catch(() => {})
       }
     })
@@ -510,10 +511,11 @@ export function App() {
       if ('received' in ev) setModelDl(d => ({ ...d, [ev.template]: { ...ev, pct: ev.total ? Math.floor((ev.received / ev.total) * 100) : 0 } }))
       else {
         setModelDl(({ [ev.template]: _, ...rest }) => rest)
-        // Download do modelo escolhido na aba Imagem, ou do Editar, que parou: o motivo aparece, em vez de o botão só voltar.
+        // Download que parou: o motivo aparece, em vez de o botão só voltar. No palco, se é do que está nele; senão, no aviso que fica.
         if ('error' in ev) {
-          const mine = [tplRef.current, editorRef.current, cutterRef.current].includes(ev.template) || ev.template.startsWith('control:')
-          if (mine && !ownsDownloads(viewNow.current)) setError(ev.error, 'image')
+          const onStage = viewNow.current === 'image' && ([tplRef.current, editorRef.current, cutterRef.current].includes(ev.template) || ev.template.startsWith('control:'))
+          if (onStage) putError(ev.error)
+          else if (!tellsDownload(viewNow.current, ev.template) && ev.error !== tr(STOPPED)) setAlarm(ev.error)
           setFirstModel(f => (f === ev.template ? null : f))
           if (ev.template === cutterRef.current) setCutWait(null)
         }
@@ -905,7 +907,7 @@ export function App() {
       if (app?.app === 'video') closeApp()
       if (!prompt.trim()) setPrompt(anyLanguage ? tr(ANIMATE_IDEA) : ANIMATE_IDEA)
       setPhoto(null)
-      // Sem vídeo no palco e com os ajustes abertos: é lá que o primeiro quadro aparece.
+      // Sem vídeo no palco: o primeiro quadro aparece na linha do campo de texto e nos ajustes.
       setShown(now => ({ ...now, video: null }))
       setTuning(true)
       go('video')
@@ -1064,13 +1066,16 @@ export function App() {
       return null
     }
   }
-  /** O que ia fechar o Editar pergunta antes, se há pintura ou texto nele. */
-  const leaveEdit = async () => !edit.unsaved || !!(await confirmDelete({ title: tr('Leave Edit?'), text: [tr('What you painted and wrote there will be lost.')], action: tr('Leave Edit') }))
+  /** Fecha o Editar, e pergunta antes se há pintura ou texto nele. Falso: a pessoa quis ficar. */
+  const leaveEdit = async () => {
+    const yes = !edit.unsaved || !!(await confirmDelete({ title: tr('Leave Edit?'), text: [tr('What you painted and wrote there will be lost.')], action: tr('Leave Edit') }))
+    if (yes) edit.close()
+    return yes
+  }
   async function openPhoto(file: File | undefined) {
     const got = file && (await readPhoto(file))
     if (!got || !(await leaveEdit())) return
     closePhoto()
-    edit.close()
     setPhoto(got)
     setAway(a => awayFrom(a, 'image'))
     document.querySelector('main.work')?.scrollTo(0, 0) // o botão de abrir fica embaixo, nos Estilos, e a foto abre em cima
@@ -1253,7 +1258,7 @@ export function App() {
       action: tr('Use settings'),
       safe: true,
     })
-    if (!yes) return
+    if (!yes || !(await leaveEdit())) return
     // O link que abriu o app chega antes das chaves guardadas: sem as de agora, Melhorar o prompt e Melhor resultado ficariam ligados.
     const now = await window.api.translator().catch(() => translate)
     setTranslate(now)
@@ -1354,6 +1359,7 @@ export function App() {
   async function openApp(name: string, request?: Extract<SavedParams, { kind: 'app' }>['request']) {
     try {
       const info = await window.api.appSpec(name)
+      if (info.app === 'image' && !(await leaveEdit())) return
       const value = (kind: string) => info.controls.find(c => c.kind === kind)?.value
       setApp(info)
       setAppAgreed(false)
@@ -1412,6 +1418,7 @@ export function App() {
     if (!got) return
     if (startImage) URL.revokeObjectURL(startImage.url)
     setStartImage(got)
+    setVFormat(videoFormatOf([got.width, got.height])) // noutra proporção, o motor corta a foto no meio
   }
   const clearStart = () => {
     if (startImage) URL.revokeObjectURL(startImage.url)
@@ -1606,6 +1613,9 @@ export function App() {
       {diagCopied ? tr('Diagnostics copied') : tr('Copy diagnostics')}
     </button>
   )
+
+  const getKlein = (className?: string) =>
+    editor && <Get name={editor.template} label={editor.title} size={editor.toGet} downloads={modelDl} onError={setAlarm} className={className} />
 
   const starterCard = starter && !isVideo && !appActive && (
     <section className="starter" aria-label={tr('First image')}>
@@ -2098,7 +2108,6 @@ export function App() {
               if (!(await leaveEdit())) return
               setAway(NO_AWAY)
               closePhoto()
-              edit.close()
               setShown({ image: null, video: null })
               closeApp()
               go('image', !idle)
@@ -2219,7 +2228,7 @@ export function App() {
             snack={agentSnack}
             historyNow={() => historyNow.current}
             klein={editor}
-            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setAlarm(message(err)))}
+            getKlein={getKlein}
             onStudio={film => {
               openFilm(film)
               go('director')
@@ -2266,7 +2275,7 @@ export function App() {
               addSaved(entries)
               setAnnounce(tr('Done: image generated.'))
             }}
-            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
+            getKlein={getKlein}
           />
         ) : view === 'sound' ? (
           <SoundPage
@@ -2299,12 +2308,12 @@ export function App() {
               addSaved(entries)
               setAnnounce(entries[0]?.kind === 'video' ? tr('Done: video generated.') : tr('Done: image generated.'))
             }}
-            onDownloadKlein={() => editor && window.api.download(editor.template, true).catch(err => setError(message(err)))}
+            getKlein={getKlein}
           />
         ) : view === 'templates' ? (
           <Templates boot={boot} onUse={openApp} onNodes={openTemplate} onExtension={needExtension} />
         ) : videoGate ? (
-          <VideoGate boot={boot} status={videoStatus} download={videoDl} landing={videoLanding} onLanded={() => setVideoLanding(false)} onError={setError} />
+          <VideoGate boot={boot} status={videoStatus} download={videoDl} landing={videoLanding} onLanded={() => setVideoLanding(false)} onError={setAlarm} />
         ) : view === 'history' ? (
           <Gallery list={history} onOpen={openEntry} onDelete={trashMany} />
         ) : view === 'extensions' ? (
@@ -2349,7 +2358,8 @@ export function App() {
               // Era o modelo em uso: a aba Imagem passa para o próximo disponível.
               if (model === f.name || model === f.use) setModel('')
             }}
-            onUse={use => {
+            onUse={async use => {
+              if (!(await leaveEdit())) return
               setModel(use)
               closeApp()
               go('image')
@@ -2727,6 +2737,13 @@ export function App() {
                         {tr('First frame')}
                       </FileButton>
                     )}
+                    {isVideo && startImage && (
+                      <button className="btn small first-frame" onClick={clearStart} title={tr('Remove')} aria-label={`${tr('First frame')}: ${tr('Remove')}`}>
+                        <img src={startImage.url} alt="" />
+                        {tr('First frame')}
+                        <Icon size={13} weight="bold">{icons.remove}</Icon>
+                      </button>
+                    )}
                     {/* Com uma foto de guia a proporção é a dela. */}
                     {(isVideo || !guideOn) && (
                       <label className="pick">
@@ -2828,7 +2845,7 @@ export function App() {
                 ) : (
                 <button className="btn primary" onClick={() => (idle ? press() : generate())} disabled={(!canGenerate && !idle) || (starting && starterBusy)} title={idle ? tr('Ctrl + Enter') : undefined}>
                   <Icon weight="fill">{starting ? icons.download : icons.sparkle}</Icon>
-                  {starting ? (starterBusy ? tr('Downloading {0}', starter!.title) : tr('Download and generate ({0})', gbs(starter!.size))) : others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
+                  {starting ? (starterBusy ? (modelDl[starter!.name] ? tr('Downloading the model · {0}%', modelDl[starter!.name].pct) : tr('Downloading {0}', starter!.title)) : tr('Download and generate ({0})', gbs(starter!.size))) : others.length ? tr('Generate in {0} models', others.length + 1) : runs.length ? tr('Generate · {0} in queue', runs.length) : isVideo ? tr('Generate video') : tr('Generate image')}
                 </button>
                 )}
               </div>
