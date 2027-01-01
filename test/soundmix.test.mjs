@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { decodeFlac } from '../src/engine/flac.mjs'
-import { attackOf, declip, dropAt, envelope, lift, loudness, mixdown, peakOf, RATE, songUnder, steadyFrom, stereo, wavBytes } from '../src/engine/soundmix.mjs'
+import { attackOf, declip, dropAt, envelope, lift, loudness, mixdown, peakOf, RATE, songUnder, steadyFrom, stereo, twoChannels, wavBytes } from '../src/engine/soundmix.mjs'
 import { wave } from './sound-wave.mjs'
 
 const file = (/** @type {string} */ n) => readFileSync(new URL(`./fixtures/sound/${n}.flac`, import.meta.url))
@@ -155,6 +155,21 @@ test('a trilha desce para baixo da voz do vídeo da pessoa e volta; o vídeo mud
   const odd = songUnder(pcm(2, tone(300, 0.3), 44100), [{ pcm: { rate: 44100, channels: [new Float32Array(44100).fill(0.9)] }, at: 1, seconds: 3 }, { pcm: voice, at: 5, seconds: 9 }], 6)
   assert.ok(odd.channels[0].length === 6 * RATE && odd.channels[0].every(Number.isFinite) && peakOf(odd) <= 0.9)
   assert.ok(Math.abs(part(odd, 1000, 5.1, 5.9) - 0.2) < 0.003)
+})
+
+test('o som 5.1, que o motor grava intercalado em dois canais, volta ao tempo e ao tom certos', () => {
+  const [n, seconds] = [6, 2]
+  /** Cada canal com o seu tom; a voz no do meio. @type {number[]} */
+  const hz = [300, 500, 440, 60, 700, 900]
+  const mixed = Float32Array.from({ length: n * seconds * RATE }, (_, k) => tone(hz[k % n], 0.2)(Math.floor(k / n) / RATE))
+  const saved = { rate: RATE, channels: [0, 1].map(c => mixed.filter((_, k) => k % 2 === c)) }
+  const back = twoChannels(saved, seconds)
+  assert.deepEqual(back.channels.map(x => x.length), [seconds * RATE, seconds * RATE])
+  for (let i = 0; i < seconds * RATE; i += 777) for (const c of [0, 1]) assert.ok(Math.abs(back.channels[c][i] - (tone(hz[c], 0.2)(i / RATE) + tone(440, 0.2)(i / RATE) * Math.SQRT1_2)) < 1e-4)
+  const two = pcm(2, tone(300, 0.2))
+  assert.equal(twoChannels(two, 2), two)
+  const one = { rate: 44100, channels: [new Float32Array(88200)] }
+  assert.equal(twoChannels(one, 2), one)
 })
 
 test('WAV: cabeçalho e amostras', () => {

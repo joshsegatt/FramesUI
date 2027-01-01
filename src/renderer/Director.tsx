@@ -1189,7 +1189,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                 songs={songs}
                 seconds={total}
                 label={kind === 'clip' ? tr('Song') : tr('Soundtrack')}
-                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' || doc.clips.some(c => isOwn(doc, c)) ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
+                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' || ((kind === 'ad' || (kind === 'cinema' && (doc.cut?.sound ?? 'simple') === 'simple')) && doc.clips.some(c => isOwn(doc, c))) ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
                 optional={kind !== 'clip'}
                 none={kind === 'anime' || kind === 'cinema' ? tr('None chosen') : undefined}
                 disabled={busy}

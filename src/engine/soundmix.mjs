@@ -37,6 +37,28 @@ export function stereo(p) {
   return { rate: RATE, channels: [left, two[1] === two[0] ? left : lane(two[1])] }
 }
 
+/**
+ * O pedido que abre um som de qualquer formato, corta e devolve em FLAC. Somado a um silêncio de um canal, ele sai com a duração pedida,
+ * nem mais nem menos: é dela que twoChannels tira quantos canais ele tem. @param {string} audio como o LoadAudio lê @param {number} from @param {number} seconds
+ */
+export const listenPrompt = (audio, from, seconds) => ({
+  song: { class_type: 'LoadAudio', inputs: { audio } },
+  part: { class_type: 'TrimAudioDuration', inputs: { audio: ['song', 0], start_index: from, duration: seconds } },
+  quiet: { class_type: 'EmptyAudio', inputs: { duration: seconds, sample_rate: RATE, channels: 1 } },
+  exact: { class_type: 'AudioMerge', inputs: { audio1: ['quiet', 0], audio2: ['part', 0], merge_method: 'add' } },
+  out: { class_type: 'PreviewAudio', inputs: { audio: ['exact', 0] } },
+})
+/**
+ * O motor grava um som de mais de dois canais (5.1) como se fosse estéreo, com os canais intercalados, e ele sai comprido e grave. Aqui
+ * volta a ser o que era, em dois canais: os da frente, com o do meio, que é o da voz. @param {Pcm} p do listenPrompt @param {number} seconds o que ele dura @returns {Pcm}
+ */
+export function twoChannels(p, seconds) {
+  const n = Math.round((p.channels.length * p.channels[0].length) / (seconds * p.rate))
+  if (n < 3) return p
+  const at = (/** @type {number} */ k) => p.channels[k % 2][k >> 1]
+  return { rate: p.rate, channels: [0, 1].map(c => Float32Array.from({ length: Math.floor((p.channels[0].length * 2) / n) }, (_, i) => at(i * n + c) + at(i * n + 2) * Math.SQRT1_2)) }
+}
+
 /** O volume (RMS) a cada `step` segundos, os dois canais juntos. @param {Pcm} p @param {number} [step] */
 export function envelope(p, step = 0.01) {
   const n = Math.max(1, Math.round(p.rate * step))

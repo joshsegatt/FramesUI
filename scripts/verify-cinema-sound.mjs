@@ -188,8 +188,13 @@ try {
     await desk(id, '[data-grain]')
     fail(await js(`[...document.querySelectorAll('.desk-panel *')].some(e => /baixinha por baixo das vozes/.test(e.title + e.innerText))`), `${id}: a tela não diz que a trilha toca baixa.`)
     if (id === 'meu') await app.shot('216-trilha-e-minha-voz')
+    if (id === 'meu') {
+      await way(1)
+      fail(await js(`![...document.querySelectorAll('.desk-panel *')].some(e => /baixinha por baixo das vozes/.test(e.title + e.innerText))`), 'Com um som feito para o filme, a voz do vídeo sai, e a tela não pode dizer que a trilha toca por baixo dela.')
+      await way(2)
+    }
     const mixed = await assemble()
-    const read = mixed.asks.filter(g => nodes(g).includes('PreviewAudio')).map(g => [g.sound.inputs.audio, g.part.inputs.start_index])
+    const read = mixed.asks.filter(g => nodes(g).includes('PreviewAudio')).map(g => [g.song.inputs.audio, g.part.inputs.start_index])
     fail(JSON.stringify(read) === JSON.stringify([['trilha.mp3', 5], [`${clip(id, 1)} [output]`, 0]]), `${id}: o que foi lido para a trilha: ${JSON.stringify(read)}`)
     fail(/^frames_som_.*\.wav$/.test(mixed.song) && mixed.cut.start_index === 0 && mixed.e.sound === undefined, `${id}: a trilha do filme: ${mixed.song}`)
   }

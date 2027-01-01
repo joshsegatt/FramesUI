@@ -22,7 +22,7 @@ import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasM
 import { mp4Info } from './mp4.mjs'
 import { MUSIC_TEMPLATE, musicPrompt } from './music.mjs'
 import { simulatedCard } from './run.mjs'
-import { songUnder, wavBytes } from './soundmix.mjs'
+import { listenPrompt, songUnder, twoChannels, wavBytes } from './soundmix.mjs'
 import { SPEAK_TEMPLATE, speakPrompt } from './speak.mjs'
 import { editTimeline, joinedTimeline } from './timeline.mjs'
 import { fitTrim, onWhole, trimFacts } from './trim.mjs'
@@ -361,7 +361,7 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     const pcm = await filmSound({
       plan, edit, files, way, music, make: hear, seed: (edit.seed + take * 7919) >>> 0,
       // A música da pessoa pode ser MP3 ou outro: o motor abre, corta e devolve em FLAC.
-      song: song ? await hear({ song: { class_type: 'LoadAudio', inputs: { audio: song } }, part: { class_type: 'TrimAudioDuration', inputs: { audio: ['song', 0], start_index: songFrom, duration: seconds } }, out: { class_type: 'PreviewAudio', inputs: { audio: ['part', 0] } } }) : null,
+      song: song ? twoChannels(await hear(listenPrompt(song, songFrom, seconds)), seconds) : null,
       compose: async o => {
         const { prompt } = musicPrompt(readTemplate(MUSIC_TEMPLATE), await knownNodes(), o)
         for (const n of Object.values(prompt)) if (n.class_type === 'SaveAudioAdvanced') Object.assign(n, { class_type: 'PreviewAudio', inputs: { audio: n.inputs.audio } })
@@ -380,12 +380,11 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     const own = facts.map((f, i) => ({ ...f, at: (seconds += f.picture) - f.picture, mine: f.audio && clips[i].tool === 'photo' })).filter(f => f.mine)
     if (!own.length) return null
     let [done, spent] = [0, 0]
-    // O motor abre qualquer formato, corta e devolve em FLAC.
     const hear = async (/** @type {string} */ audio, /** @type {number} */ from, /** @type {number} */ length) => {
-      const got = await run({ sound: { class_type: 'LoadAudio', inputs: { audio } }, part: { class_type: 'TrimAudioDuration', inputs: { audio: ['sound', 0], start_index: from, duration: length } }, out: { class_type: 'PreviewAudio', inputs: { audio: ['part', 0] } } }, { kinds: ['audio'], part: [done++, own.length + 2] })
+      const got = await run(listenPrompt(audio, from, length), { kinds: ['audio'], part: [done++, own.length + 2] })
       spent += got.seconds
       if (!got.outputs[0]) throw new Error(tr('The engine finished without returning the sound.'))
-      return decodeFlac(got.outputs[0].bytes)
+      return twoChannels(decodeFlac(got.outputs[0].bytes), length)
     }
     const music = await hear(song.audio, song.start, seconds)
     /** @type {Parameters<typeof songUnder>[1]} */
