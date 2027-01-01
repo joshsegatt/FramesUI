@@ -60,10 +60,12 @@ export function chooseHome(saved, drives, { user, exists = existsSync, locked = 
 }
 
 /**
- * O que dizer da pasta antes da primeira instalação. @param {{ home: string, lockedOut: string, removable: string, missing?: string, found?: string, connected: boolean }} found
+ * O que dizer da pasta antes da primeira instalação. @param {{ home: string, lockedOut: string, removable: string, missing?: string, found?: string, connected: boolean, gone?: string }} found
+ * gone: a pasta que não estava lá ao abrir. Com a letra de volta e ela não, quem chegou foi outro disco: a pergunta continua, senão o app se instalaria nele.
  * @returns {FolderProblem[]}
  */
-export function folderProblems({ home, lockedOut, removable, missing, found, connected }) {
+export function folderProblems({ home, lockedOut, removable, missing: lost, found, connected, gone }) {
+  const missing = lost || (connected ? gone : '')
   const away = missing || (connected ? '' : home)
   if (away && found) return [{ kind: 'moved', text: tr('Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.', away, found) + ' ' + tr('If it is on a drive that is not connected, connect it and try again.') }]
   if (missing) return [{ kind: 'drive', text: tr('Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.', missing) }]
@@ -124,7 +126,7 @@ export function dataHome(file) {
     chosen: true,
     away: !!gone,
     isBack: () => !!gone && existsSync(gone),
-    problems: () => folderProblems({ home, lockedOut, removable, missing, found, connected: existsSync(path.parse(home).root) }),
+    problems: () => folderProblems({ home, lockedOut, removable, missing, found, connected: existsSync(path.parse(home).root), gone }),
     take: async () => {
       if (!lockedOut) return
       await grant(lockedOut)

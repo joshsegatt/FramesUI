@@ -142,6 +142,13 @@ test('fechar a pasta: só a pessoa, o sistema e os administradores, também no q
   }
 })
 
+test('outro disco pega a letra com a pergunta na tela: ela continua, e o app não se instala nele', () => {
+  const asks = (/** @type {boolean} */ connected, found = '') => folderProblems({ home: home(D), lockedOut: '', removable: '', found, connected, gone: home(D) })
+  assert.deepEqual([asks(false).map(p => p.kind), asks(true).map(p => p.kind), asks(true, home(E)).map(p => p.kind)], [['drive'], ['drive'], ['moved']])
+  assert.ok(!asks(true)[0].text.includes('is not connected.'), 'a letra está lá: o texto não diz que falta')
+  assert.deepEqual(folderProblems({ home: home(D), lockedOut: '', removable: '', connected: true, gone: '' }), [])
+})
+
 test('a pasta anotada que não está lá é dita ao resto do app, e nada é criado no lugar dela', { skip: process.platform !== 'win32' }, () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'frames-away-'))
   const before = process.env.FRAMES_HOME
