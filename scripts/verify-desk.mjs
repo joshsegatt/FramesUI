@@ -276,6 +276,12 @@ try {
   }
   await sleep(1200)
   fail(!levels().clips[1] && levels().plan.shots[1].versions.some((/** @type {any} */ v) => v.clip === second), 'A tesoura perdeu o vídeo do plano 2.')
+  await js(`document.querySelectorAll('.desk-card')[1].click()`)
+  await waitFor('a versão guardada', `!!document.querySelector('[data-back]')`, 5)
+  await app.shot('231-trazer-de-volta')
+  await click('[data-back]')
+  await sleep(1200)
+  fail(levels().clips[1] === second, 'Trazer de volta não trouxe o vídeo do plano 2.')
   await pick(0)
   const shots = await js(`document.querySelectorAll('.desk-card').length`)
   const bin = `document.querySelector('.desk-tools button:last-child').click()`

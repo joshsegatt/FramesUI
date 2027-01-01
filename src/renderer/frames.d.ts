@@ -575,6 +575,7 @@ export interface FilmShot {
   needs?: string[]
   /** As outras versões deste plano, guardadas a cada mudança, e o número da de agora (versionsOf em director.mjs). */
   versions?: FilmVersion[]
+  back?: number
   take?: number
 }
 export type FilmVersion = import('../engine/director.mjs').Version

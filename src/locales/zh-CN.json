@@ -1433,6 +1433,7 @@
   "Still camera": "固定机位",
   "The Studio needs FLUX.2 Klein for the script, the cast and the storyboard: {0} to download the first time.": "影棚需要 FLUX.2 Klein 来生成剧本、角色和分镜：首次需要下载 {0}。",
   "The text model that writes this is not on your computer yet. Download one in Settings > Performance.": "负责撰写的文本模型还不在这台电脑上。请在 设置 > 性能 中下载一个。",
+  "Bring back the last version": "恢复上一个版本",
   "Remove shot {0}?": "移除镜头 {0}？",
   "The shot and its other versions leave the film. Their pictures and videos stay in the History.": "该镜头及其其他版本会离开影片。它们的图片和视频仍保留在历史记录中。",
   "The text model could not write this film. Try saying it another way.": "文本模型无法写出这部影片。请换一种说法。",

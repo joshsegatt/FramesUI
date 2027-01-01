@@ -1496,6 +1496,7 @@
   "Still camera": "Неподвижная камера",
   "The Studio needs FLUX.2 Klein for the script, the cast and the storyboard: {0} to download the first time.": "Студии нужен FLUX.2 Klein для сценария, персонажей и раскадровки: {0} нужно скачать в первый раз.",
   "The text model that writes this is not on your computer yet. Download one in Settings > Performance.": "Текстовой модели, которая это пишет, ещё нет на компьютере. Скачайте её в разделе Настройки > Производительность.",
+  "Bring back the last version": "Вернуть последнюю версию",
   "Remove shot {0}?": "Убрать план {0}?",
   "The shot and its other versions leave the film. Their pictures and videos stay in the History.": "План и другие его версии уйдут из фильма. Их изображения и видео останутся в Истории.",
   "The text model could not write this film. Try saying it another way.": "Текстовая модель не смогла написать этот фильм. Попробуйте сказать иначе.",

@@ -736,11 +736,12 @@ export function withThing(doc, thing) {
  * As versões de um plano: cada mudança em palavras, ou refazer com o vídeo pronto, guarda o que havia (o texto do plano, o quadro e o
  * vídeo), para comparar e voltar. Ficam no próprio plano, então mover e apagar planos não precisa mexer aqui; `take` é a de agora.
  * part: no Clipe, o trecho da música que a boca segue.
+ * back, no plano: o número da versão que valia antes da última guardada (com o melhor de três, não é a mais nova).
  * @typedef {{ n: number, shot: any, frame: string, clip: string | null, odd: string | null, strayed?: boolean, part?: string }} Version
  */
 export const MAX_VERSIONS = 6
 /** @param {any} shot */
-const bare = ({ versions: _, take: __, ...rest }) => rest
+const bare = ({ versions: _, take: __, back: ___, ...rest }) => rest
 /** O trecho da música em que o plano canta, ou undefined onde nenhuma boca segue a música. @param {{ plan: { shots: any[], studio?: string }, song?: any }} doc @param {number} i */
 const partOf = (doc, i) => (doc.plan.studio === 'clip' && doc.plan.shots[i].sings ? [doc.song?.audioFile ?? doc.song?.audioName, doc.song?.start, songAt(doc.plan.shots, i)].join('|') : undefined)
 /** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[] }} doc @param {number} i @returns {Version[]} */
@@ -778,7 +779,7 @@ function keepOne(doc, i, fresh = []) {
     if (!out) break
     for (const list of [all, old]) list.splice(list.indexOf(out), 1)
   }
-  const next = { ...doc.plan.shots[i], versions: all, take }
+  const next = { ...doc.plan.shots[i], versions: all, take, back: /** @type {any} */ (doc.plan.shots[i]).take ?? 1 }
   return { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s, k) => (k === i ? next : s)) } }
 }
 /** Volta a uma versão: a de agora fica guardada, e o que continua deste plano é feito de novo. @template {Cut} D @param {D} doc @param {number} i @param {number} n @returns {D} */

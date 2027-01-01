@@ -1,7 +1,7 @@
 // A revisão de um plano na mesa do Studio: aprovar ou recusar o que saiu, pôr duas versões lado a lado e ver como cada peça foi feita.
 // Tudo que aparece em "Como foi feito" vem da entrada do Histórico; o que ela não tem (custo, seed de modelo pago) não aparece.
 import { useEffect, useState } from 'react'
-import { ArrowsLeftRightIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowsLeftRightIcon, CheckIcon, ClockCounterClockwiseIcon, XIcon } from '@phosphor-icons/react'
 import { CINEMA_LABEL } from '../engine/cinema.mjs'
 import { continues, keepVersion, markShot, pickVersion, reviewOf, takesOf, versionsOf, withTake } from '../engine/director.mjs'
 import { num, tr } from '../i18n.mjs'
@@ -89,9 +89,19 @@ export function Review({ doc, i, history, src, change, busy }: { doc: FilmDoc; i
   const [open, setOpen] = useState(false)
   const [with_, setWith] = useState('')
   const [frame, clip] = [doc.frames[i], doc.clips[i]]
-  if (!src(clip) && !src(frame)) return null
-  const state = reviewOf(doc, i)
   const others = othersOf(doc, i, src)
+  // Plano que perdeu o que tinha (a tesoura, outro texto): o de antes está guardado. O que continua do anterior parte do vídeo dele.
+  const last = others.find(o => o.key === `v${doc.plan.shots[i].back}`)
+  if (!src(clip) && !src(frame))
+    return last && !continues(doc.plan, i) ? (
+      <div className="desk-review">
+        <button className="btn small" onClick={() => change(last.use)} disabled={busy} data-back>
+          <ClockCounterClockwiseIcon size={14} />
+          {tr('Bring back the last version')}
+        </button>
+      </div>
+    ) : null
+  const state = reviewOf(doc, i)
   const other = others.find(o => o.key === with_) ?? others.at(-1)
   const pieces = (v: { frame: string | null; clip: string | null }) => [
     { name: tr('Video'), file: v.clip },

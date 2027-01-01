@@ -1454,6 +1454,7 @@
   "Still camera": "Feste Kamera",
   "The Studio needs FLUX.2 Klein for the script, the cast and the storyboard: {0} to download the first time.": "Das Studio braucht FLUX.2 Klein für Drehbuch, Besetzung und Storyboard: {0} beim ersten Mal herunterzuladen.",
   "The text model that writes this is not on your computer yet. Download one in Settings > Performance.": "Das Textmodell, das dies schreibt, ist noch nicht auf deinem Computer. Lade eines unter Einstellungen > Leistung herunter.",
+  "Bring back the last version": "Letzte Version zurückholen",
   "Remove shot {0}?": "Einstellung {0} entfernen?",
   "The shot and its other versions leave the film. Their pictures and videos stay in the History.": "Die Einstellung und ihre anderen Versionen verlassen den Film. Ihre Bilder und Videos bleiben im Verlauf.",
   "The text model could not write this film. Try saying it another way.": "Das Textmodell konnte diesen Film nicht schreiben. Versuche es anders zu formulieren.",
