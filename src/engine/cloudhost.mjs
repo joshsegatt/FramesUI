@@ -14,7 +14,7 @@ import { readSaved, writeWhole } from './history.mjs'
  * @typedef {{ lock: (text: string) => Buffer, open: (sealed: Buffer) => string }} Seal
  * @typedef {{ prompt: string, english?: string, model: string, name: string, seconds?: number, size?: string, ratio?: string, startImage?: string | null, film?: string, shot?: number, order?: string, sent?: boolean }} Asked film, shot, order: o plano do Studio que pediu
  * @typedef {{ id: string, poll: string, at: number, asked: Asked }} VideoJob
- * @typedef {{ id: string, name: string, prompt: string, kind: 'image' | 'video', at: number, pct: number | null, paused: string | null, order?: string }} JobView
+ * @typedef {{ id: string, name: string, prompt: string, kind: 'image' | 'video', at: number, pct: number | null, paused: string | null, order?: string, sending?: boolean, loose?: boolean }} JobView sending: vídeo ainda sem a resposta do OpenRouter; loose: aceito, e o disco ainda não gravou
  * @typedef {{ connected: boolean, kept: boolean, connecting: boolean, jobs: JobView[] }} CloudState
  */
 const WAIT_MS = 5 * 60_000
@@ -94,11 +94,17 @@ export function createCloud(o) {
     connected: !!read(),
     kept,
     connecting: !!connecting,
-    jobs: [...[...images.values()].map(i => i.view), ...videos.map(v => ({ id: v.id, name: v.asked.name, prompt: v.asked.prompt, kind: /** @type {const} */ ('video'), at: v.at, pct: looks.get(v.id)?.pct ?? null, paused: looks.get(v.id)?.paused ?? null, ...(v.asked.order ? { order: v.asked.order } : {}) }))],
+    jobs: [...[...images.values()].map(i => i.view), ...videos.map(v => ({ id: v.id, name: v.asked.name, prompt: v.asked.prompt, kind: /** @type {const} */ ('video'), at: v.at, pct: looks.get(v.id)?.pct ?? null, paused: looks.get(v.id)?.paused ?? null, ...(loose.has(v.id) ? { loose: true } : {}), ...(v.asked.order ? { order: v.asked.order } : {}) }))],
   })
   const changed = () => o.onChange(state())
 
-  const saveJobs = () => (videos.length ? writeWhole(jobsFile, JSON.stringify(videos)) : rmSync(jobsFile, { force: true }))
+  /** Vídeos aceitos que só estão na memória: fechar agora os perderia. @type {Set<string>} */
+  const loose = new Set()
+  const saveJobs = () => {
+    if (videos.length) writeWhole(jobsFile, JSON.stringify(videos))
+    else rmSync(jobsFile, { force: true })
+    loose.clear()
+  }
   /** @param {string} id */
   const drop = id => {
     videos = videos.filter(v => v.id !== id)
@@ -116,12 +122,24 @@ export function createCloud(o) {
     const { [sum]: _, ...rest } = readDoubts()
     saveDoubts(rest)
   }
+  /** Pedidos aceitos cuja lista o disco ainda não gravou. @type {Set<string>} */
+  const unsaved = new Set()
+  /** A chave de não repetir só sai com a lista no disco: sem as duas, o app fechado agora perderia o vídeo, e pedir de novo cobraria outra vez. */
+  const record = () => {
+    if (!unsaved.size) return
+    try {
+      saveJobs()
+      for (const sum of unsaved) (settle(sum), unsaved.delete(sum))
+    } catch { /* disco ocupado: a próxima consulta tenta */ }
+    changed()
+  }
 
   /** Pergunta por cada vídeo. Rede fora ou conta desligada não perde nenhum: ele já foi pago e continua anotado. */
   async function look() {
     if (polling || !read()) return
     polling = true
     let failed = false
+    record()
     try {
       for (const job of [...videos]) {
         try {
@@ -149,6 +167,7 @@ export function createCloud(o) {
         changed()
       }
     } finally {
+      record()
       polling = false
       misses = failed ? misses + 1 : 0
       watch()
@@ -296,19 +315,24 @@ export function createCloud(o) {
       }
       const once = before?.once ?? randomUUID()
       hold?.take(once)
-      images.set(run, { ctrl: new AbortController(), view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'video', at: Date.now(), pct: null, paused: null, ...(asked.order ? { order: asked.order } : {}) } })
+      try {
+        // Anotado antes de sair: se o app cair no meio, o mesmo pedido volta com a mesma chave.
+        saveDoubts({ ...doubts, [sum]: before ?? { once, at: Date.now() } })
+      } catch (err) {
+        if (!before) hold?.free(once) // nada saiu: o teto do filme volta a ter este valor
+        throw err
+      }
+      images.set(run, { ctrl: new AbortController(), view: { id: run, name: asked.name, prompt: asked.prompt, kind: 'video', sending: true, at: Date.now(), pct: null, paused: null, ...(asked.order ? { order: asked.order } : {}) } })
       changed()
-      // Anotado antes de sair: se o app cair no meio, o mesmo pedido volta com a mesma chave.
-      saveDoubts({ ...doubts, [sum]: before ?? { once, at: Date.now() } })
       try {
         const job = await c.video(body, once)
-        if (!videos.some(v => v.id === job.id)) videos.push({ ...job, at: Date.now(), asked })
-        // Aceito é aceito: disco ocupado agora não vira "falhou", que faria a pessoa pedir e pagar de novo.
-        for (const keep of [saveJobs, () => settle(sum)]) {
-          try {
-            keep()
-          } catch {}
+        if (!videos.some(v => v.id === job.id)) {
+          videos.push({ ...job, at: Date.now(), asked })
+          loose.add(job.id)
         }
+        // Aceito é aceito: disco ocupado agora não vira "falhou", que faria a pessoa pedir e pagar de novo.
+        unsaved.add(sum)
+        record()
         watch()
         return job.id
       } catch (err) {

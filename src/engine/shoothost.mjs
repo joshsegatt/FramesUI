@@ -323,7 +323,7 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
         const e = entries.find(x => x.order === o && existsSync(outputFile(x.file)))
         if (e) return [o, { state: 'ready', file: e.file, seconds: e.duration }]
         const job = jobs.find(j => j.order === o || j.id === o)
-        return [o, job ? { state: 'making', pct: job.pct, paused: job.paused } : { state: sending.has(o) ? 'making' : 'lost' }]
+        return [o, job ? { state: 'making', pct: job.pct, paused: job.paused, sending: job.sending, loose: job.loose } : sending.has(o) ? { state: 'making', sending: true } : { state: 'lost' }]
       }),
     )
   })

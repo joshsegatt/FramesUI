@@ -2736,5 +2736,11 @@
   "Your files may be in another folder": "Возможно, ваши файлы в другой папке",
   "Use this folder": "Использовать эту папку",
   "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Ваши изображения, модели и движок были в {0}, а сейчас этой папки там нет. В {1} есть папка FramesUI с историей: если у диска только сменилась буква или вы перенесли папку, это она.",
-  "If it is on a drive that is not connected, connect it and try again.": "Если она на неподключённом диске, подключите его и попробуйте снова."
+  "If it is on a drive that is not connected, connect it and try again.": "Если она на неподключённом диске, подключите его и попробуйте снова.",
+  "Paid videos of this film are on their way. Change it after they arrive.": "Платные видео этого фильма ещё в пути. Измените его, когда они придут.",
+  "Shot {0} starts from your own photo or video: that picture goes along too.": "План {0} начинается с вашего фото или видео: этот кадр тоже отправляется.",
+  "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Платное видео ещё запрашивается. Если закрыть сейчас, его могут оплатить, а вы его не получите.",
+  "Sending the request: keep FramesUI open until it is accepted.": "Запрос отправляется: не закрывайте FramesUI, пока его не примут.",
+  "The photo of the product goes along too.": "Фото товара тоже отправляется.",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Запрос принят, но ещё не сохранён на этом компьютере: не закрывайте FramesUI."
 }

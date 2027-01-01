@@ -30,9 +30,9 @@ export function redact(text, homedir, home = '') {
   const kept = []
   const forms = [home.replace(/\\/g, '\\\\'), home, home.replace(/\\/g, '/')].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const marked = text.replace(new RegExp(`(?:${forms.join('|')})(?=[\\\\/"'\n:;,)]|$|\\s(?![^\\\\/\\n]*[\\\\/]))`, 'gi'), found => `\u0001${kept.push(found) - 1}\u0001`)
-  return nameless(marked, homedir)
+  return nameless(marked.replace(QUOTED, '$1<path>$1'), homedir)
     .split('\n')
-    .map(line => line.replace(/^(\S+ (?:Agent|MCP): .*?)".*"/, '$1"…"').replace(/^(\S+ Director: .*? off \().*\)/, '$1…)'))
+    .map(line => line.replace(/^(\S+ (?:Agent|MCP): .*?)".*"/, '$1"…"').replace(/^(\S+ Director: .*? off \().*\)/, '$1…)').replace(/(will not be made: |no valid plan: ).+/, '$1…'))
     .join('\n')
     .replace(PATHS, '<path>')
     .replace(/\u0001(\d+)\u0001/g, (_, n) => nameless(kept[n], homedir))
@@ -45,6 +45,11 @@ const PATHS = new RegExp(
   `(?:(?<![A-Za-z])[A-Za-z]:${SEP}(?!(?:Windows|Program Files(?: \\(x86\\))?|ProgramData|Users)${SEP})|(?<![\\p{L}\\p{N}_.)~>:\u0001\\\\])\\\\{2,4}(?=[^\\\\\\s])|(?:~|[A-Za-z]:${SEP}Users${SEP}<user>|/home/<user>)${SEP}(?!AppData|\\.)|(?<![\\w.:/~>-])/(?:media|mnt)/)(?:${CHAR}+${SEP})*(?:${CHAR}*?\\.\\w{1,5}(?!\\w)|[^\\s\\\\/:*?"<>|']*)`,
   'gu',
 )
+
+// Entre aspas o caminho acaba na aspa: uma pasta com espaço no nome não deixa o resto dela de fora. O nome também pode ter um apóstrofo:
+// se a aspa seguinte da linha fecha alguma coisa, em vez de abrir, esta ainda era do nome.
+const INSIDE = String.raw`(?=(?:(?!\1)[^\r\n⏎]|(?<=[\p{L}\p{N}])\1(?=\p{L}))*[^\s'"(\[{=:,⏎]\1(?!\p{L}))`
+const QUOTED = new RegExp(`(['"])(?:[A-Za-z]:${SEP}(?!(?:Windows|Program Files(?: \\(x86\\))?|ProgramData|Users${SEP}[^\\\\/'"]+${SEP}AppData)${SEP})|\\\\{2,4}(?=[^\\\\\\s])|/(?:media|mnt)/|/home/[^/'"]+/(?!\\.))(?:(?!\\1(?!\\p{L}))[^\\r\\n⏎\u0001]|\\1${INSIDE})*\\1`, 'gu')
 
 /** @param {string} text @param {string} homedir */
 function nameless(text, homedir) {

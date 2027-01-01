@@ -49,7 +49,7 @@ import { needsLine } from './needs'
 import { PartVideo, ShotTrim } from './ShotTrim'
 import { filmLength, shotLength, trimOf, withTrim } from '../engine/trim.mjs'
 import { shows } from '../engine/things.mjs'
-import { filmRunner, filmStep, heardShots, mk, newSeed, patch, setAt, setWork, shelf, stopFilm, subscribe, watchOrders, workNow, type Waits, type Work } from './film'
+import { filmRunner, filmStep, heardShots, keepOpen, mk, newSeed, patch, setAt, setWork, shelf, stopFilm, subscribe, watchOrders, workNow, type Waits, type Work } from './film'
 import { OwnMedia } from './OwnMedia'
 import { PersonPhoto } from './PersonPhoto'
 import { CAMERA_NAMES, cameraArt, Chip, LOOK_NAMES, lookArt, LookPicker, StoryPicker, ShotPicker, SIZE_NAMES, sizeArt, Thumb, useLoops, type LookKey } from './StudioKit'
@@ -852,7 +852,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                     {waits[orders[shot.i]!]?.paused ?? tr('Being filmed by {0}.', crew?.find(m => m.id === shot.s.by)?.name ?? shot.s.by ?? '')}
                     {typeof waits[orders[shot.i]!]?.pct === 'number' && ` ${num(Math.round(waits[orders[shot.i]!].pct!))}%`}
                   </p>
-                  <small>{tr('Already accepted: you can close FramesUI, it comes when you open again.')}</small>
+                  <small>{keepOpen([orders[shot.i]!], waits) ?? tr('Already accepted: you can close FramesUI, it comes when you open again.')}</small>
                   <button className="btn small" onClick={() => change(x => ({ ...x, orders: setAt(x.orders ?? [], shot.i, null) }))} title={tr('The video still goes to the History when it is ready, and it is still charged.')}>
                     {tr('Stop waiting')}
                   </button>

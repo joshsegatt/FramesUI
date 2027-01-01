@@ -175,7 +175,10 @@ export function accountHost({ outputDir, send, writeLog, readHistory, addHistory
         setTimeout(resume, 10_000).unref()
       }
     },
-    /** Há imagem paga a caminho? Fechar agora a perde. */
-    imageComing: () => !!cloudHost?.state().jobs.some(j => j.kind === 'image'),
+    /** O que se perde fechando agora: a imagem paga a caminho, ou o vídeo que ainda não foi aceito ou não está no disco. @returns {'image' | 'video' | null} */
+    losing: () => {
+      const jobs = cloudHost?.state().jobs ?? []
+      return jobs.some(j => j.kind === 'image') ? 'image' : jobs.some(j => j.sending || j.loose) ? 'video' : null
+    },
   }
 }

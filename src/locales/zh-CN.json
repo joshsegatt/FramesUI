@@ -2577,5 +2577,11 @@
   "Your files may be in another folder": "你的文件可能在另一个文件夹里",
   "Use this folder": "使用这个文件夹",
   "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "你的图片、模型和引擎原来在 {0}，但这个文件夹现在不在那里。{1} 有一个带历史记录的 FramesUI 文件夹：如果只是盘符变了，或者你移动过文件夹，就是它。",
-  "If it is on a drive that is not connected, connect it and try again.": "如果它在未连接的磁盘上，请连接后重试。"
+  "If it is on a drive that is not connected, connect it and try again.": "如果它在未连接的磁盘上，请连接后重试。",
+  "Paid videos of this film are on their way. Change it after they arrive.": "这部影片的付费视频还在路上。请等它们到了再修改。",
+  "Shot {0} starts from your own photo or video: that picture goes along too.": "镜头 {0} 从你自己的照片或视频开始：这张画面也会一起发送。",
+  "A paid video is still being requested. If you close now, it may be charged without reaching you.": "付费视频仍在请求中。如果现在关闭，可能会扣费但你收不到视频。",
+  "Sending the request: keep FramesUI open until it is accepted.": "正在发送请求：在它被接受之前，请不要关闭 FramesUI。",
+  "The photo of the product goes along too.": "产品照片也会一起发送。",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "已被接受，但还没能保存到这台电脑：请不要关闭 FramesUI。"
 }

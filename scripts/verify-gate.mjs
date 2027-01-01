@@ -307,6 +307,8 @@ try {
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
   await setLang('pt-BR')
   await agent()
+  // Num filme pronto, sem nenhuma pergunta aberta: o pedido pago que acabou destrava a conversa sem passar pela mesa.
+  await waitFor('o pedido pago acertado na conversa', `window.api.films().then(l => !l.find(f => f.id === 'laudo').orders?.some(o => o))`, 15)
   const say = async (/** @type {string} */ words) => {
     await js(`(() => { const t = document.querySelector('.agent-composer textarea'); t.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(words)}); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     // Até o app saber qual modelo responde, o botão fica apagado e o Enter não manda nada.

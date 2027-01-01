@@ -98,7 +98,7 @@ const server = createServer(async (req, res) => {
     s.spent += 0.03
     return out(200, { data: [{ b64_json: jpg.toString('base64'), media_type: 'image/jpeg' }], usage: { cost: 0.03 } })
   }
-  if (at === '/api/v1/videos') return out(202, { id: 'v1', polling_url: `${base}/api/v1/videos/v1`, status: 'pending' })
+  if (at === '/api/v1/videos') return await sleep(s.wait), out(202, { id: 'v1', polling_url: `${base}/api/v1/videos/v1`, status: 'pending' })
   if (at === '/api/v1/videos/v1') return s.looks++, out(200, s.done ? { status: 'completed', unsigned_urls: [`${base}/api/v1/videos/v1/content`], usage: { cost: 0.4 } } : { status: 'in_progress', progress: 40 })
   if (at === '/api/v1/videos/v1/content') return res.end(mp4)
   out(404, { error: { code: 404, message: 'nada' } })
@@ -368,8 +368,15 @@ try {
   }
   await type('[data-cloud-prompt]', 'ondas batendo no farol')
   await sleep(200)
+  // Ainda sem a resposta do OpenRouter, o vídeo pode ser cobrado e não chegar: fechar pergunta, e a tela não diz que foi aceito.
+  s.wait = 2500
   await click('[data-cloud-go]')
-  await waitFor('vídeo aceito', `!!document.querySelector('[data-cloud-job=video]')`, 20)
+  await says('vídeo sendo pedido', '[data-cloud-job=video]', /deixe o FramesUI aberto/)
+  await app.host.js('prova.win.close()')
+  const sending = await app.host.js('prova.asked')
+  fail(/vídeo pago ainda está sendo pedido/.test(sending.at(-1)), `Fechar com o vídeo pago sendo pedido: ${JSON.stringify(sending)}`)
+  await says('vídeo aceito', '[data-cloud-job=video]', /Já aceito/)
+  s.wait = 0
   await waitFor('andamento do vídeo', `/40/.test(document.querySelector('[data-cloud-job=video]')?.innerText ?? '')`, 20)
   const frames = s.asked.find(a => a.at === '/api/v1/videos')?.body.frame_images ?? []
   fail(frames.map((/** @type {any} */ f) => f.frame_type).join() === 'first_frame,last_frame', `Quadros no pedido: ${JSON.stringify(frames.map((/** @type {any} */ f) => f.frame_type))}`)

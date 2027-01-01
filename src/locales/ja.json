@@ -2577,5 +2577,11 @@
   "Your files may be in another folder": "ファイルは別のフォルダーにあるかもしれません",
   "Use this folder": "このフォルダーを使う",
   "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "画像、モデル、エンジンは {0} にありましたが、今そのフォルダーがありません。{1} に履歴のある FramesUI のフォルダーがあります。ドライブ文字が変わっただけの場合や、フォルダーを移動した場合は、これです。",
-  "If it is on a drive that is not connected, connect it and try again.": "接続されていないドライブにある場合は、接続してからもう一度お試しください。"
+  "If it is on a drive that is not connected, connect it and try again.": "接続されていないドライブにある場合は、接続してからもう一度お試しください。",
+  "Paid videos of this film are on their way. Change it after they arrive.": "このフィルムの有料動画がまだ届いていません。届いてから変更してください。",
+  "Shot {0} starts from your own photo or video: that picture goes along too.": "ショット {0} はあなた自身の写真または動画から始まります。その画像も一緒に送られます。",
+  "A paid video is still being requested. If you close now, it may be charged without reaching you.": "有料動画をまだ依頼中です。今閉じると、届かないまま課金されることがあります。",
+  "Sending the request: keep FramesUI open until it is accepted.": "依頼を送信中です。受け付けられるまで FramesUI を開いたままにしてください。",
+  "The photo of the product goes along too.": "商品の写真も一緒に送られます。",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "受け付けられましたが、まだこのパソコンに保存できていません。FramesUI を開いたままにしてください。"
 }

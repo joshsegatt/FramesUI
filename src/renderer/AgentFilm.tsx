@@ -12,7 +12,7 @@ import { changedIdea, changesSet, filmIdea, stageFor, type ChatStudio, type Film
 import { num, tr, trn } from '../i18n.mjs'
 import { spent } from './AgentParts'
 import { needsLine } from './needs'
-import { checked, docNow, filmRunner, filmStep, isStopped, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps } from './film'
+import { checked, docNow, filmRunner, filmStep, isStopped, keepOpen, loadFilm, newSeed, patch as patchFilm, putFilm, subscribe, watchOrders, type FilmDeps, type Waits } from './film'
 import { STUDIOS } from './Studio'
 import { StudioNeeds } from './StudioExtras'
 import { gbs, secs } from './fit'
@@ -222,6 +222,8 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     }
     const before = await loadFilm(id).catch(() => null)
     if (!before) return patch(turn, { state: 'error', error: tr('This film was deleted.') })
+    // A mesa também não deixa: o vídeo pago a caminho chegaria a um plano que já é outro, e refazê-lo cobraria de novo.
+    if (onTheWay(before)) return rest(tr('Paid videos of this film are on their way. Change it after they arrive.'))
     const { plan } = before
     const who = piece.kind === 'film' ? '' : piece.kind === 'shot' ? tr('shot {0}', num(piece.shot + 1)) : (plan[piece.kind].find(m => m.id === piece.id)?.name ?? '')
     // O vídeo da pessoa é o plano: mudar o texto não mudaria nada na tela.
@@ -302,7 +304,7 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     const doc = await loadFilm(film.id!).catch(() => null)
     if (!doc) return patch(turn.id, { state: 'error', film, error: tr('This film was deleted.') })
     // O vídeo pago a caminho chegaria a um filme que não o espera mais.
-    if (doc.orders?.some(o => !!o)) return patch(turn.id, { error: tr('Paid videos of this film are on their way. Change the whole film after they arrive.') })
+    if (onTheWay(doc)) return patch(turn.id, { error: tr('Paid videos of this film are on their way. Change the whole film after they arrive.') })
     patchFilm(film.id!, d => refilm(d, all!))
     await make(turn.id, film, 'cast', auto)
   }
@@ -323,6 +325,7 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
      */
     version(turn: AgentTurn, shot: number, n: number) {
       const film = turn.film!
+      if (onTheWay(docNow(film.id!))) return patch(turn.id, { error: tr('Paid videos of this film are on their way. Change it after they arrive.') })
       patchFilm(film.id!, d => pickVersion(d, shot, n))
       const now = docNow(film.id!)
       const whole = !!now && filmed(now) === now.clips.length
@@ -362,6 +365,7 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     },
     /** Refaz uma folha (o id dela) ou o primeiro quadro de um plano (o número dele), e volta à mesma parada. */
     redo: (turn: string, film: FilmTalk, which: string | number) => once(turn, async () => {
+      if (onTheWay(await loadFilm(film.id!).catch(() => null))) return patch(turn, { error: tr('Paid videos of this film are on their way. Change it after they arrive.') })
       let error = ''
       const run = filmRunner({ ...deps, onError: text => (error = text) })
       patch(turn, { state: 'running', error: undefined, runSince: Date.now() })
@@ -371,6 +375,9 @@ export function filmTalks(patch: Patch, deps: Omit<FilmDeps, 'onError'>) {
     }),
   }
 }
+
+/** Há vídeo pago deste filme a caminho? */
+export const onTheWay = (doc: FilmDoc | null | undefined) => !!doc?.orders?.some(o => !!o)
 
 const picture = (file: string) => `frames://output/${encodeURIComponent(file)}`
 
@@ -403,6 +410,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const doc = useSyncExternalStore(subscribe, () => (film.id ? docNow(film.id) : null))
   // A conversa de outro dia: o filme vem do disco. false: a pessoa o apagou no Studio.
   const [there, setThere] = useState(true)
+  const [waits, setWaits] = useState<Waits>({})
   useEffect(() => {
     if (film.id) void loadFilm(film.id).then(d => setThere(!!d), () => setThere(false))
   }, [film.id])
@@ -416,9 +424,9 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   const frames = files(doc?.frames, kept.map(v => v.frame))
   const clips = files(doc?.clips, kept.map(v => v.clip))
   const paid = clips.filter(c => history.some(e => e.file === c && e.tool === 'cloud')).length
-  // Um vídeo pago a caminho segura a mudança: enquanto a pergunta espera, o filme fica sabendo quando ele chega.
-  const coming = all && !!doc?.orders?.some(o => !!o)
-  useEffect(() => (coming && film.id ? watchOrders(film.id, () => {}) : undefined), [coming, film.id])
+  // Um vídeo pago a caminho segura toda mudança, também a de um filme pronto pedido na mesa: aqui o filme fica sabendo quando ele chega.
+  const coming = onTheWay(doc)
+  useEffect(() => (coming && film.id ? watchOrders(film.id, setWaits) : undefined), [coming, film.id])
   const waiting = state === 'ready' && !all
   const running = state === 'running'
   const asking = film.stage === 'ask' && waiting ? film.questions[film.answers.length] : undefined
@@ -434,7 +442,7 @@ export function FilmCard({ turn, film, last, blocked, now, history, klein, crew,
   /** O que está sendo feito, contado no que já ficou pronto. */
   const doing = () => {
     if (!doc || !plan) return tr('Thinking…')
-    if (doc.orders?.some(o => !!o)) return tr('Waiting for the paid videos. You can close FramesUI: they come when you open it again.')
+    if (doc.orders?.some(o => !!o)) return keepOpen(doc.orders, waits) ?? tr('Waiting for the paid videos. You can close FramesUI: they come when you open it again.')
     if (film.stage === 'cast') return tr('Drawing the characters and the places: {0} of {1}', num(members.filter(m => has(doc.sheets[m.id])).length), num(members.length))
     if (film.stage === 'board') return tr('Drawing and checking the storyboard: {0} of {1}', num(plan.shots.filter((_, i) => continues(plan, i) || (has(doc.frames[i]) && !frameDue(doc, i))).length), num(plan.shots.length))
     if (doc.clips.every((c, i) => has(c) && !clipDue(doc, i))) return tr('Putting the film together')

@@ -2630,5 +2630,11 @@
   "Your files may be in another folder": "Seus arquivos podem estar em outra pasta",
   "Use this folder": "Usar esta pasta",
   "Your images, models and engine were in {0}, and that folder is not there now. There is a FramesUI folder with a History in {1}: if the drive only changed its letter, or you moved the folder, it is this one.": "Suas imagens, modelos e motor estavam em {0}, e essa pasta não está lá agora. Há uma pasta do FramesUI com um Histórico em {1}: se o disco só mudou de letra, ou você moveu a pasta, é esta.",
-  "If it is on a drive that is not connected, connect it and try again.": "Se ela está num disco desligado, ligue o disco e tente de novo."
+  "If it is on a drive that is not connected, connect it and try again.": "Se ela está num disco desligado, ligue o disco e tente de novo.",
+  "Paid videos of this film are on their way. Change it after they arrive.": "Há vídeos pagos deste filme a caminho. Mude depois que eles chegarem.",
+  "Shot {0} starts from your own photo or video: that picture goes along too.": "O plano {0} começa da sua própria foto ou vídeo: essa imagem vai junto.",
+  "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Um vídeo pago ainda está sendo pedido. Se fechar agora, ele pode ser cobrado sem chegar até você.",
+  "Sending the request: keep FramesUI open until it is accepted.": "Enviando o pedido: deixe o FramesUI aberto até ele ser aceito.",
+  "The photo of the product goes along too.": "A foto do produto vai junto.",
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Aceito, mas ainda não foi possível gravar neste computador: deixe o FramesUI aberto."
 }
