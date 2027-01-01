@@ -520,7 +520,7 @@ export function keepSaved(plan, saved) {
 // Mexer no filme pela mesa do Studio. O que foi feito de cada plano (quadro, conferência, vídeo) anda junto com ele; o que deixou de
 // valer sai: o plano que continua o anterior começa no último quadro dele, então trocar o vizinho, o corte ou o plano de antes
 // apaga o quadro e o vídeo do que continua. O filme montado sai a cada mudança.
-/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], marks?: Marks, own?: Record<string, number>, parts?: Record<string, { part: string }>, film?: string }} Cut */
+/** @typedef {{ plan: { studio?: string, shots: { place: string, seconds: number, sings?: boolean, after: 'cut' | 'continue' }[] }, frames: (string | null)[], odd: (string | null)[], clips: (string | null)[], strayed?: (string | null)[], orders?: (string | null)[], marks?: Marks, own?: Record<string, number>, parts?: Record<string, { part: string, ok?: string }>, film?: string }} Cut */
 
 /**
  * O plano `i` continua de um vídeo que saiu do lugar: ele ganha quadro novo das folhas, e não o último quadro
@@ -611,7 +611,7 @@ function endSize(shot) {
  * planos não mexe aqui, e o resultado novo começa sem marca nenhuma. 'no' e 'old' são refeitos na etapa seguinte.
  * @typedef {Record<string, 'ok' | 'no' | 'old'>} Marks
  */
-/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks, own?: Record<string, number>, parts?: Record<string, { part: string }> }} Marked */
+/** @typedef {{ frames: (string | null)[], clips: (string | null)[], marks?: Marks, own?: Record<string, number>, parts?: Record<string, { part: string, ok?: string }> }} Marked */
 /** O que é da pessoa nunca fica velho: nenhuma folha o fez. @param {Marked} doc @param {(string | null)[]} files @param {'ok' | 'no' | 'old' | null} to @returns {Marks} */
 const marking = (doc, files, to) => {
   const next = { ...doc.marks }
@@ -649,12 +649,13 @@ export function filmStep(doc, has) {
   const clips = doc.clips.every((c, i) => has(c) && !clipDue(doc, i))
   return { cast, frames, clips, film: has(doc.film), step: !cast ? 0 : !frames ? 1 : !clips ? 2 : 3 }
 }
-/** Aprova, recusa ou tira a marca. Aprovar um plano velho é ficar com ele, também com a boca que era de outro trecho da música (`parts`). @template {Marked} D @param {D} doc @param {number} i @param {'ok' | 'no' | null} to @returns {D} */
+/** Aprova, recusa ou tira a marca. Aprovar um plano velho é ficar com ele, também com a boca que era de outro trecho da música (`parts`): `ok` é o trecho para o qual ela valeu. @template {Marked & { plan: { shots: any[], studio?: string }, song?: any }} D @param {D} doc @param {number} i @param {'ok' | 'no' | null} to @returns {D} */
 export function markShot(doc, i, to) {
   const kept = to === 'ok' && frameDue(doc, i) ? { ...doc, marks: marking(doc, [doc.frames[i]], null) } : doc
   const clip = doc.clips[i] ?? ''
-  const { [clip]: off, ...parts } = doc.parts ?? {}
-  return { ...kept, ...(off && to === 'ok' ? { parts } : {}), marks: marking(kept, [doc.clips[i] ?? doc.frames[i]], to ?? (off ? 'old' : null)) }
+  const [off, now] = [doc.parts?.[clip], partOf(doc, i)]
+  const parts = off && { parts: { ...doc.parts, [clip]: { part: off.part, ...(to === 'ok' && now ? { ok: now } : {}) } } }
+  return { ...kept, ...parts, marks: marking(kept, [doc.clips[i] ?? doc.frames[i]], to ?? (off && off.part !== now ? 'old' : null)) }
 }
 /**
  * Anota se um resultado ainda não foi conferido (sem modelo que vê, conferência que falhou, app fechado no meio): "não conferi" nunca passa por
@@ -748,7 +749,7 @@ export const MAX_VERSIONS = 6
 const bare = ({ versions: _, take: __, back: ___, ...rest }) => rest
 /** O trecho da música em que o plano canta, ou undefined onde nenhuma boca segue a música. @param {{ plan: { shots: any[], studio?: string }, song?: any }} doc @param {number} i */
 const partOf = (doc, i) => (doc.plan.studio === 'clip' && doc.plan.shots[i].sings ? [doc.song?.audioFile ?? doc.song?.audioName, doc.song?.start, songAt(doc.plan.shots, i)].join('|') : undefined)
-/** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[], parts?: Record<string, { part: string }> }} doc @param {number} i @returns {Version[]} */
+/** Todas, da mais velha à mais nova, com a de agora no lugar dela. @param {{ plan: { shots: any[] }, frames: (string | null)[], clips: (string | null)[], odd: (string | null)[], strayed?: (string | null)[], parts?: Record<string, { part: string, ok?: string }> }} doc @param {number} i @returns {Version[]} */
 export function versionsOf(doc, i) {
   const s = doc.plan.shots[i]
   if (!s) return []
@@ -812,8 +813,9 @@ export function pickVersion(doc, i, n) {
   const [clip, part] = [clips[i], partOf(back, i)]
   if (!clip || !part || isOwn(doc, clip)) return back
   // A boca desta versão é de outro trecho da música, ou não se sabe de qual: ela volta marcada, e a pessoa vê e decide.
-  const { [clip]: _, ...parts } = doc.parts ?? {}
-  return to.part === part ? { ...back, parts } : { ...back, parts: { ...parts, [clip]: { part: to.part ?? '' } }, marks: marking(back, [clip], 'old') }
+  const known = { ...doc.parts?.[clip], part: to.part ?? '' }
+  const next = { ...back, parts: { ...doc.parts, [clip]: known } }
+  return [known.part, known.ok].includes(part) ? next : { ...next, marks: marking(next, [clip], 'old') }
 }
 
 /** Corte onde "continuar" não vale (o último plano, ou o seguinte em outro lugar). @template {{ place: string, after: string }} S @param {S[]} shots */

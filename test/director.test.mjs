@@ -768,8 +768,18 @@ test('Clipe: voltar a uma versão de outra duração não deixa boca nenhuma for
   assert.deepEqual(state(away), ['2.mp4', null, false])
   assert.deepEqual(state(pickVersion(away, 1, at(away, '2b.mp4'))), off)
   assert.deepEqual(state(markShot(markShot(wrong, 1, 'no'), 1, null)), off)
+  assert.deepEqual(state(markShot(markShot(wrong, 1, 'ok'), 1, null)), off, 'desfazer a aprovação traz o aviso de volta')
+  assert.deepEqual(state(markShot(markShot(markShot(wrong, 1, 'ok'), 1, 'no'), 1, null)), off)
   const fine = pickVersion(markShot(wrong, 1, 'ok'), 1, at(wrong, '2.mp4'))
   assert.deepEqual(state(pickVersion(fine, 1, at(fine, '2b.mp4'))), ['2b.mp4', 'ok', false])
+  // Aprovado fora do trecho dele: no trecho em que foi filmado continua certo, e num terceiro avisa de novo.
+  const at2 = (/** @type {any} */ d, /** @type {number} */ seconds) => {
+    const back = { ...editKept(d, 0, { seconds }), clips: ['1c.mp4', 'x.mp4', '3.mp4'] }
+    return state(pickVersion(back, 1, at(back, '2b.mp4')))
+  }
+  const kept = markShot(wrong, 1, 'ok')
+  assert.deepEqual(at2(kept, 5).slice(0, 1).concat(at2(kept, 5)[2]), ['2b.mp4', false])
+  assert.deepEqual(at2(kept, 4), off)
   // Guardada por um app que não anotava o trecho: o mesmo, na primeira vez e nas outras.
   const old = { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((/** @type {any} */ x) => ({ ...x, versions: x.versions?.map((/** @type {any} */ { part: _, ...v }) => v) })) } }
   const untold = pickVersion(old, 1, at(old, '2b.mp4'))

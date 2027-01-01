@@ -108,7 +108,7 @@ export function readBackup(from) {
   }
 }
 
-/** Troca nomes de arquivo num documento inteiro: o nome sozinho, também como chave (os cortes e as marcas de um filme) e dentro do que fez o desenho do fim de um plano (`key`, de endKey) ou do trecho da música de um vídeo (`part`), com a pasta que o motor lê ("a.png [output]") ou no fim de um endereço frames://. @param {any} v @param {Map<string, string>} names @returns {any} */
+/** Troca nomes de arquivo num documento inteiro: o nome sozinho, também como chave (os cortes e as marcas de um filme) e dentro do que fez o desenho do fim de um plano (`key`, de endKey) ou do trecho da música de um vídeo (`part` e `ok`), com a pasta que o motor lê ("a.png [output]") ou no fim de um endereço frames://. @param {any} v @param {Map<string, string>} names @returns {any} */
 export function renameIn(v, names) {
   if (!names.size) return v
   if (typeof v === 'string') {
@@ -125,7 +125,7 @@ export function renameIn(v, names) {
     }
   }
   if (Array.isArray(v)) return v.map(x => renameIn(x, names))
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [names.get(k) ?? k, (k === 'key' || k === 'part') && typeof x === 'string' ? x.split('|').map(s => names.get(s) ?? s).join('|') : renameIn(x, names)]))
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [names.get(k) ?? k, ['key', 'part', 'ok'].includes(k) && typeof x === 'string' ? x.split('|').map(s => names.get(s) ?? s).join('|') : renameIn(x, names)]))
   return v
 }
 
