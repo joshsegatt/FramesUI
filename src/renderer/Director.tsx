@@ -153,6 +153,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
   const [saved, setSaved] = useState<FilmDoc[]>([])
   const [pick, setPick] = useState<Pick>({ kind: 'film' })
   const [side, setSide] = useState<Side>('scene')
+  const [makesSound, setMakesSound] = useState(true)
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null)
   // Elementos salvos; os escolhidos com "@" (ou na entrada) para o próximo roteiro; e o "@" que está sendo digitado.
   const [elements, setElements] = useState<FilmElement[]>([])
@@ -194,6 +195,11 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
     // Um agente de fora escreveu um filme com a entrada do Studio aberta.
     return window.api.onFilmNew(list)
   }, [doc])
+
+  // De novo quando o som escolhido muda: os modelos podem ter sido baixados com a mesa aberta.
+  useEffect(() => {
+    if (doc && (doc.plan.studio ?? 'cinema') === 'cinema') window.api.directorSound().then(i => setMakesSound(!!i?.fits && !i.missing), () => {})
+  }, [doc?.id, doc?.cut?.sound])
 
   const waiting = doc?.orders?.filter(o => !!o).join() ?? ''
   const [waits, setWaits] = useState<Waits>({})
@@ -1068,7 +1074,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                 ) : (
                   <CrewChip value={shot.s.by ?? null} crew={crew} shots={[shot.s]} doc={doc} onPick={by => change(x => editKept(x, shot.i, { by: by ?? undefined }))} onConnect={onCloud} disabled={busy} />
                 )}
-                {!orders[shot.i] && <OwnMedia key={`own${doc.id}${shot.i}`} doc={doc} i={shot.i} busy={busy} change={change} use={pick => film.useOwn(doc.id, shot.i, pick)} onError={setError} />}
+                {!orders[shot.i] && <OwnMedia key={`own${doc.id}${shot.i}`} doc={doc} i={shot.i} busy={busy} makesSound={makesSound} change={change} use={pick => film.useOwn(doc.id, shot.i, pick)} onError={setError} />}
               </div>
               <ShotPicker open={picker === 'size'} onClose={() => setPicker(null)} kind="size" keys={SIZES as ShotSize[]} value={shot.s.size} onPick={k => (change(x => editKept(x, shot.i, { size: k })), setPicker(null))} />
               <ShotPicker open={picker === 'camera'} onClose={() => setPicker(null)} kind="camera" keys={CAMERAS as Camera[]} value={shot.s.camera} onPick={k => (change(x => editKept(x, shot.i, { camera: k })), setPicker(null))} />
@@ -1189,7 +1195,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                 songs={songs}
                 seconds={total}
                 label={kind === 'clip' ? tr('Song') : tr('Soundtrack')}
-                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' || (songGivesWay({ ...doc, song: true }) && doc.clips.some(c => isOwn(doc, c) && !isCovered(doc, c))) ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
+                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' || (songGivesWay({ ...doc, song: true }, makesSound) && doc.clips.some(c => isOwn(doc, c) && !isCovered(doc, c))) ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
                 optional={kind !== 'clip'}
                 none={kind === 'anime' || kind === 'cinema' ? tr('None chosen') : undefined}
                 disabled={busy}

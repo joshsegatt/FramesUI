@@ -18,12 +18,14 @@ interface Props {
   doc: FilmDoc
   i: number
   busy: boolean
+  /** Este PC faz o som do filme (songGivesWay). */
+  makesSound: boolean
   change: (fn: (d: FilmDoc) => FilmDoc) => void
   use: (pick: OwnPick) => Promise<boolean>
   onError: (text: string) => void
 }
 
-export function OwnMedia({ doc, i, busy, change, use, onError }: Props) {
+export function OwnMedia({ doc, i, busy, makesSound, change, use, onError }: Props) {
   const [picked, setPicked] = useState<{ file: File; url: string; video: boolean } | null>(null)
   const [size, setSize] = useState<{ ratio: number; seconds: number } | null>(null)
   const [at, setAt] = useState(0.5)
@@ -58,7 +60,7 @@ export function OwnMedia({ doc, i, busy, change, use, onError }: Props) {
     return (
       <div className="desk-own" data-own>
         {(clip || isOwn(doc, doc.frames[i])) && <p>{clip ? tr('This shot is your video.') : tr('This shot starts from your photo.')}</p>}
-        {file && clip && songGivesWay(doc) && (
+        {file && clip && songGivesWay(doc, makesSound) && (
           <label className="desk-check" data-gives-way>
             <input type="checkbox" checked={!isCovered(doc, file)} disabled={busy} onChange={e => change(d => withCovered(d, file, !e.target.checked))} />
             <span>

@@ -19,9 +19,10 @@ export const isCovered = (doc, file) => !!file && !!doc.covered?.includes(file)
 export const withCovered = (doc, file, covered) => ({ ...doc, covered: [...(doc.covered ?? []).filter(f => f !== file), ...(covered ? [file] : [])], film: undefined })
 /**
  * A trilha da pessoa divide o filme com o som dos vídeos dela? Só onde os planos são juntados e nenhum som é feito para o filme.
- * @param {{ plan: { studio?: string }, song?: unknown, cut?: { sound?: string, plain?: boolean } }} doc
+ * @param {{ plan: { studio?: string }, song?: unknown, uncut?: boolean, cut?: { sound?: string, plain?: boolean } }} doc uncut: o motor não tem a montagem
+ * @param {boolean} makes este PC faz o som do filme: sem os modelos, o escolhido em outro PC não vale
  */
-export const songGivesWay = ({ plan, song, cut }) => !!song && (plan.studio === 'ad' || (plan.studio === 'anime' && !!cut?.plain) || ((plan.studio ?? 'cinema') === 'cinema' && (cut?.sound ?? 'simple') === 'simple'))
+export const songGivesWay = ({ plan, song, cut, uncut }, makes) => !!song && (plan.studio === 'ad' || (plan.studio === 'anime' && !!(cut?.plain || uncut)) || ((plan.studio ?? 'cinema') === 'cinema' && (!makes || (cut?.sound ?? 'simple') === 'simple')))
 
 /**
  * Os pedaços em que o vídeo é aberto, para um 4K de celular não encher a memória do PC.
