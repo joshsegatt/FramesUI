@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { decodeFlac } from '../src/engine/flac.mjs'
-import { attackOf, declip, dropAt, envelope, lift, loudness, mixdown, peakOf, RATE, steadyFrom, stereo, wavBytes } from '../src/engine/soundmix.mjs'
+import { attackOf, declip, dropAt, envelope, lift, loudness, mixdown, peakOf, RATE, songUnder, steadyFrom, stereo, wavBytes } from '../src/engine/soundmix.mjs'
 import { wave } from './sound-wave.mjs'
 
 const file = (/** @type {string} */ n) => readFileSync(new URL(`./fixtures/sound/${n}.flac`, import.meta.url))
@@ -121,6 +121,35 @@ test('o respiro: um som que cresce até o golpe desce o que falta, o que já é 
   assert.deepEqual(mix(quiet, [breath]), mix(quiet, []))
   // Golpe no primeiro instante, no fim e no silêncio: nada quebra.
   for (const at of [0, 0.05, 5.99, 9]) assert.ok(mix(loud, [{ at, under: 20, ramp: 0.35 }]).every(Number.isFinite))
+})
+
+test('a trilha desce para baixo da voz do vídeo da pessoa e volta; o vídeo mudo não mexe nela', () => {
+  const song = pcm(12, tone(300, 0.3))
+  const voice = pcm(3, tone(1000, 0.2))
+  /** Quanto há de cada tom num trecho. @param {any} p @param {number} hz @param {number} a @param {number} b */
+  const part = (p, hz, a, b) => {
+    let [x, y] = [0, 0]
+    for (let i = Math.round(a * RATE); i < Math.round(b * RATE); i++) [x, y] = [x + p.channels[0][i] * Math.sin((2 * Math.PI * hz * i) / RATE), y + p.channels[0][i] * Math.cos((2 * Math.PI * hz * i) / RATE)]
+    return (2 * Math.hypot(x, y)) / ((b - a) * RATE)
+  }
+  const mix = songUnder(song, [{ pcm: voice, at: 4, seconds: 3 }], 12)
+  assert.equal(mix.channels[0].length, 12 * RATE)
+  for (const [a, b] of [[0, 3], [8, 12]]) assert.ok(Math.abs(part(mix, 300, a, b) - 0.3) < 0.002, 'longe da voz, a música é a de antes')
+  assert.ok(Math.abs(part(mix, 1000, 4.5, 6.5) - 0.2) < 0.003, 'a voz que se ouve bem fica como foi gravada')
+  const under = dB(part(mix, 1000, 4.5, 6.5) / part(mix, 300, 4.5, 6.5))
+  assert.ok(under > 14 && under < 18, `a música ficou ${under} dB abaixo da voz`)
+  // Desce antes da fala e volta aos poucos, sem degrau.
+  const gain = Array.from({ length: 60 }, (_, i) => part(mix, 300, 3.5 + i * 0.1, 3.6 + i * 0.1))
+  assert.ok(gain[4] < 0.1 && gain[36] > 0.03 && gain[36] < 0.2)
+  // A voz gravada baixo sobe, até 8 dB, e a música continua 16 abaixo dela.
+  const low = songUnder(song, [{ pcm: pcm(3, tone(1000, 0.02)), at: 4, seconds: 3 }], 12)
+  assert.ok(Math.abs(dB(part(low, 1000, 4.5, 6.5) / 0.02) - 8) < 0.2)
+  assert.ok(dB(part(low, 1000, 4.5, 6.5) / part(low, 300, 4.5, 6.5)) > 14)
+  // Mudo, mais curto que o plano, música curta e vídeo maior que o filme.
+  assert.deepEqual(songUnder(song, [{ pcm: pcm(3, () => 0), at: 4, seconds: 3 }], 12), songUnder(song, [], 12))
+  const odd = songUnder(pcm(2, tone(300, 0.3), 44100), [{ pcm: { rate: 44100, channels: [new Float32Array(44100).fill(0.9)] }, at: 1, seconds: 3 }, { pcm: voice, at: 5, seconds: 9 }], 6)
+  assert.ok(odd.channels[0].length === 6 * RATE && odd.channels[0].every(Number.isFinite) && peakOf(odd) <= 0.9)
+  assert.ok(Math.abs(part(odd, 1000, 5.1, 5.9) - 0.2) < 0.003)
 })
 
 test('WAV: cabeçalho e amostras', () => {

@@ -22,7 +22,7 @@ import { captionsOf, captionTimes, cutFilm, cutPrompt, cutsIn, editSeconds, hasM
 import { mp4Info } from './mp4.mjs'
 import { MUSIC_TEMPLATE, musicPrompt } from './music.mjs'
 import { simulatedCard } from './run.mjs'
-import { wavBytes } from './soundmix.mjs'
+import { songUnder, wavBytes } from './soundmix.mjs'
 import { SPEAK_TEMPLATE, speakPrompt } from './speak.mjs'
 import { editTimeline, joinedTimeline } from './timeline.mjs'
 import { fitTrim, onWhole, trimFacts } from './trim.mjs'
@@ -370,6 +370,29 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     })
     return { pcm, seconds: spent, runs }
   }
+  /**
+   * A trilha com a voz dos vídeos da pessoa por cima (songUnder), ou null quando nenhum deles tem som. O que os modelos pagos mandaram de
+   * som continua dando lugar à trilha. @param {{ audio: string, start: number }} song @param {Entry[]} clips
+   * @param {{ file: string, audio: boolean, picture: number, trim: import('./trim.mjs').Trim | null }[]} facts @param {CreateJob['run']} run
+   */
+  async function ownOver(song, clips, facts, run) {
+    let seconds = 0
+    const own = facts.map((f, i) => ({ ...f, at: (seconds += f.picture) - f.picture, mine: f.audio && clips[i].tool === 'photo' })).filter(f => f.mine)
+    if (!own.length) return null
+    let [done, spent] = [0, 0]
+    // O motor abre qualquer formato, corta e devolve em FLAC.
+    const hear = async (/** @type {string} */ audio, /** @type {number} */ from, /** @type {number} */ length) => {
+      const got = await run({ sound: { class_type: 'LoadAudio', inputs: { audio } }, part: { class_type: 'TrimAudioDuration', inputs: { audio: ['sound', 0], start_index: from, duration: length } }, out: { class_type: 'PreviewAudio', inputs: { audio: ['part', 0] } } }, { kinds: ['audio'], part: [done++, own.length + 2] })
+      spent += got.seconds
+      if (!got.outputs[0]) throw new Error(tr('The engine finished without returning the sound.'))
+      return decodeFlac(got.outputs[0].bytes)
+    }
+    const music = await hear(song.audio, song.start, seconds)
+    /** @type {{ pcm: import('./flac.mjs').Pcm, at: number, seconds: number }[]} */
+    const voices = []
+    for (const f of own) voices.push({ pcm: await hear(`${f.file} [output]`, f.trim?.[0] ?? 0, f.picture), at: f.at, seconds: f.picture })
+    return { pcm: songUnder(music, voices, seconds), seconds: spent, runs: done }
+  }
   /** O som pronto, na pasta de entrada do motor. Quem chama apaga. @param {import('./flac.mjs').Pcm} pcm */
   function trackFile(pcm) {
     const track = `frames_som_${crypto.randomUUID()}.wav`
@@ -532,8 +555,8 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
         const files = clips.map((/** @type {Entry} */ e) => e.file)
         const edit = onWhole(wholeEdit((await measureShots(files, run)).map((f, i) => trimFacts(f, trims[i])), seedOfShots(files)), trims)
         sound = await soundOf({ plan, edit, files, way, take: Number(input.cut.take) || 0, music: input.cut.music !== false, song: song?.audio, songFrom: song?.start ?? 0 }, run)
-        if (signal.aborted) throw new Error(tr('Generation canceled.'))
-      }
+      } else if (song && !song.voices && kind !== 'clip') sound = await ownOver(song, clips, facts, run)
+      if (signal.aborted) throw new Error(tr('Generation canceled.'))
       const track = sound && trackFile(sound.pcm)
       const graph = joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null }} */ f) => (f.trim ? { file: f.file, trim: f.trim } : f.file)), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song)
       const tag = crypto.randomUUID().slice(0, 8)

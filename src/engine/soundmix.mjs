@@ -269,6 +269,38 @@ export function mixdown(parts, seconds, { lufs = -14, fade = 0.5, breaths = [] }
   return { rate: RATE, channels: limit(mix, amp(-1)) }
 }
 
+/** Quanto a trilha fica abaixo da voz do vídeo da pessoa, em dB; em quanto tempo ela desce antes dele, e volta depois. */
+const [BELOW, DOWN, BACK] = [16, 0.3, 0.6]
+/** A voz gravada baixo sobe até ficar a NEAR dB da trilha no resto do filme, no máximo LIFT: senão ela seria um buraco entre dois trechos altos. */
+const [NEAR, LIFT] = [6, 8]
+/**
+ * A trilha num filme com vídeos da pessoa: toca como é, desce para baixo da voz enquanto cada um deles aparece e volta depois. Vídeo sem
+ * som não mexe nela. @param {Pcm} song @param {{ pcm: Pcm, at: number, seconds: number }[]} voices
+ * @param {number} seconds o filme @returns {Pcm}
+ */
+export function songUnder(song, voices, seconds) {
+  const total = Math.round(seconds * RATE)
+  const music = stereo(song).channels.map(x => x.subarray(0, total))
+  const level = loudness({ rate: RATE, channels: music })
+  const fall = new Float32Array(total)
+  const said = [new Float32Array(total), new Float32Array(total)]
+  for (const v of voices) {
+    const at = Math.round(v.at * RATE)
+    const lanes = stereo(v.pcm).channels.map(x => x.subarray(0, Math.round(v.seconds * RATE)))
+    const loud = loudness({ rate: RATE, channels: lanes })
+    if (!Number.isFinite(loud)) continue
+    const up = Number.isFinite(level) ? Math.min(LIFT, Math.max(0, level - NEAR - loud)) : 0
+    // Uma ponta curta, para a emenda não estalar.
+    const n = lanes[0].length
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n && at + i < total; i++) said[c][at + i] += lanes[c][i] * amp(up) * Math.min(1, i / 200, (n - i) / 200)
+    const by = Number.isFinite(level) ? Math.min(0, loud + up - BELOW - level) : 0
+    const end = at + Math.round(v.seconds * RATE)
+    for (let i = Math.max(0, at - DOWN * RATE); i < Math.min(total, end + BACK * RATE); i++) fall[i] = Math.min(fall[i], by * Math.min(1, Math.max(0, i < at ? 1 - (at - i) / (DOWN * RATE) : i < end ? 1 : 1 - (i - end) / (BACK * RATE))))
+  }
+  const mix = said.map((x, c) => x.map((v, i) => v + (music[c][i] ?? 0) * amp(fall[i])))
+  return { rate: RATE, channels: limit(mix, amp(-1)) }
+}
+
 /** Limitador que olha 5 ms à frente: nenhuma amostra passa do teto, e ele solta devagar. @param {Float32Array[]} lanes @param {number} top */
 function limit(lanes, top) {
   const total = lanes[0].length
