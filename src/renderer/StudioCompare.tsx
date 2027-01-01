@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowsLeftRightIcon, CheckIcon, ClockCounterClockwiseIcon, XIcon } from '@phosphor-icons/react'
 import { CINEMA_LABEL } from '../engine/cinema.mjs'
-import { continues, keepVersion, markShot, pickVersion, reviewOf, takesOf, versionsOf, withTake } from '../engine/director.mjs'
+import { continues, keepNext, keepVersion, markShot, pickVersion, reviewOf, takesOf, versionsOf, withTake } from '../engine/director.mjs'
 import { num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
 import type { Entry, FilmDoc } from './frames.d.ts'
@@ -72,8 +72,8 @@ export function HowMade({ history, files }: { history: Entry[]; files: { name: s
   )
 }
 
-/** Outro desenho no lugar do de agora: o vídeo que havia fica guardado como versão. */
-export const putTake = (d: FilmDoc, i: number, t: Take) => withTake(d.clips[i] ? keepVersion(d, i) : d, i, t)
+/** Outro desenho no lugar do de agora: o vídeo que havia fica guardado como versão, e os dos planos que continuam dele também. */
+export const putTake = (d: FilmDoc, i: number, t: Take) => withTake(d.clips[i] ? keepVersion(d, i) : keepNext(d, i), i, t)
 
 /** O que há de um plano para comparar: as versões guardadas e os outros desenhos do quadro de agora. */
 export function othersOf(doc: FilmDoc, i: number, src: Src) {

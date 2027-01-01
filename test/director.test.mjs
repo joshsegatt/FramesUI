@@ -756,15 +756,30 @@ test('Clipe: voltar a uma versão de outra duração não deixa boca nenhuma for
   doc = pickVersion({ ...doc, clips: ['1b.mp4', '2b.mp4', '3.mp4'] }, 0, 1)
   assert.deepEqual(doc.clips, ['1.mp4', null, '3.mp4'])
   assert.ok(keeps(doc, 1, '2b.mp4'))
-  // O vídeo de antes do cantor é deste trecho: volta inteiro. O feito no outro, só o quadro.
-  const at = (/** @type {string} */ clip) => /** @type {any} */ (versionsOf(doc, 1).find(v => v.clip === clip)).n
-  assert.equal(pickVersion(doc, 1, at('2.mp4')).clips[1], '2.mp4')
-  assert.equal(pickVersion(doc, 1, at('2b.mp4')).clips[1], null)
-  // Guardada por uma versão do app que não anotava o trecho: o vídeo volta, mas marcado, e quem canta fora da música não passa calado.
+  // O vídeo de antes do cantor é deste trecho: volta inteiro. O feito no outro volta marcado, e continua guardado.
+  const at = (/** @type {any} */ d, /** @type {string} */ clip) => /** @type {any} */ (versionsOf(d, 1).find(v => v.clip === clip)).n
+  const state = (/** @type {any} */ d) => [d.clips[1], reviewOf(d, 1), clipDue(d, 1)]
+  assert.deepEqual(state(pickVersion(doc, 1, at(doc, '2.mp4'))), ['2.mp4', null, false])
+  const off = ['2b.mp4', 'old', true]
+  const wrong = pickVersion(doc, 1, at(doc, '2b.mp4'))
+  assert.deepEqual(state(wrong), off)
+  // Sair dele e voltar não o faz passar por certo, nem tirar uma recusa; só aprovar faz.
+  const away = pickVersion(wrong, 1, at(wrong, '2.mp4'))
+  assert.deepEqual(state(away), ['2.mp4', null, false])
+  assert.deepEqual(state(pickVersion(away, 1, at(away, '2b.mp4'))), off)
+  assert.deepEqual(state(markShot(markShot(wrong, 1, 'no'), 1, null)), off)
+  const fine = pickVersion(markShot(wrong, 1, 'ok'), 1, at(wrong, '2.mp4'))
+  assert.deepEqual(state(pickVersion(fine, 1, at(fine, '2b.mp4'))), ['2b.mp4', 'ok', false])
+  // Guardada por um app que não anotava o trecho: o mesmo, na primeira vez e nas outras.
   const old = { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((/** @type {any} */ x) => ({ ...x, versions: x.versions?.map((/** @type {any} */ { part: _, ...v }) => v) })) } }
-  const untold = pickVersion(old, 1, at('2b.mp4'))
-  assert.deepEqual([untold.clips[1], reviewOf(untold, 1), clipDue(untold, 1)], ['2b.mp4', 'old', true])
-  assert.equal(reviewOf(pickVersion(doc, 1, at('2.mp4')), 1), null)
+  const untold = pickVersion(old, 1, at(old, '2b.mp4'))
+  assert.deepEqual(state(untold), off)
+  const gone = pickVersion(untold, 1, at(untold, '2.mp4'))
+  assert.deepEqual(state(pickVersion(gone, 1, at(gone, '2b.mp4'))), off)
+  // Outra música, a versão de antes e a música de volta: o vídeo continua no filme ou entre as versões.
+  const other = { ...doc, song: { audioFile: 'b.mp3', start: 0 } }
+  const sung = keepLost(pickVersion(other, 1, at(other, '2.mp4')), d => withSong(d, { audioFile: 'a.mp3', start: 0 }))
+  assert.ok(keeps(sung, 1, '2.mp4'))
 })
 
 test('Clipe: o vídeo do cantor sai com o aviso dele, e o plano que continua dele fica guardado ao refilmar', () => {

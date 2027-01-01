@@ -658,6 +658,8 @@ export interface FilmDoc {
   unseen?: string[]
   /** O pedaço de cada vídeo que entra no filme, por arquivo (trim.mjs); sem ele, o vídeo inteiro. */
   trims?: Record<string, import('../engine/trim.mjs').Trim>
+  /** No Clipe, o trecho da música em que foi filmado um vídeo que voltou ao filme fora dele (director.mjs). */
+  parts?: Record<string, { part: string }>
   /** Quanto dura cada vídeo de um modelo pago, pelo arquivo. */
   lengths?: Record<string, number>
   /** O que é foto ou vídeo da pessoa: os segundos do vídeo, 0 na foto (own.mjs). */
