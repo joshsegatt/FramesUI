@@ -621,6 +621,7 @@
   "This model is split into several parts, a format FramesUI does not open. Look for a version in a single .safetensors file.": "このモデルは複数に分割されており、FramesUIでは開けません。1つの.safetensorsファイルになったものを探してください。",
   "This model's workflow does not open: {0}": "このモデルのワークフローを開けません：{0}",
   "This result has no saved workflow.": "この結果には保存されたワークフローがありません。",
+  "Putting one person in the place of another in a photo does not open in simple mode. Open it in nodes.": "写真の人物を別の人に入れ替えるワークフローはシンプルモードでは開けません。ノードで開いてください。",
   "This workflow builds its own text, so simple mode cannot change it. Open it in nodes.": "このワークフローは自分でテキストを組み立てるため、シンプルモードでは変更できません。ノードで開いてください。",
   "This workflow does not open in simple mode.": "このワークフローはシンプルモードでは開けません。",
   "This workflow does not open in simple mode. Open it in nodes.": "このワークフローはシンプルモードでは開けません。ノードで開いてください。",

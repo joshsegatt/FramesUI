@@ -214,6 +214,7 @@ const known = {
     ControlNetApplyAdvanced: { input: { required: { positive: ['CONDITIONING'], negative: ['CONDITIONING'], control_net: ['CONTROL_NET'], image: ['IMAGE'], strength: ['FLOAT', { default: 1 }] } }, output: ['CONDITIONING', 'CONDITIONING'] },
     PreviewAny: { input: { required: { source: ['*', {}] } }, output: ['STRING'], output_node: true },
     ImageBlur: { input: { required: { image: same('IMAGE,MASK'), blur_radius: ['INT', { default: 1 }] } }, output: ['COMFY_MATCHTYPE_V3'], output_matchtypes: ['t'] },
+    Any: { input: { required: { model: ['MODEL'], value: ['*'] } }, output: ['*'] },
     Loop: { input: { required: {} }, output: ['COMFY_MATCHTYPE_V3'], output_matchtypes: [null] },
     Batch: { input: { required: { images: ['COMFY_AUTOGROW_V3', { template: { input: { required: { image: same('IMAGE,MASK') } }, prefix: 'image', min: 1 } }] } }, output: ['IMAGE'] },
     Boxes: { input: { required: { editor_state: ['BOXES', { default: [], socketless: true }] } }, output: ['IMAGE'], output_node: true },
@@ -237,6 +238,12 @@ test('nó pulado que aceita qualquer tipo, ou que repete o que entra, deixa pass
   assert.deepEqual(toPrompt(text, [wire('t', 0, 'a', 'source'), wire('a', 0, 'b', 'source')], known).prompt.b.inputs.source, ['t', 0])
   const blur = toPrompt([at('i', 'LoadImage'), at('x', 'ImageBlur', {}, 4), at('s', 'SaveImage')], [wire('i', 0, 'x', 'image'), wire('x', 0, 's', 'images')], known)
   assert.deepEqual([blur.errors, blur.prompt.s.inputs.images], [{}, ['i', 0]])
+})
+
+test('nó pulado com saída de qualquer tipo entrega o que serve a quem recebe', () => {
+  const nodes = [at('u', 'CheckpointLoaderSimple'), at('i', 'LoadImage'), at('a', 'Any', {}, 4), at('s', 'SaveImage')]
+  const { prompt } = toPrompt(nodes, [wire('u', 0, 'a', 'model'), wire('i', 0, 'a', 'value'), wire('a', 0, 's', 'images')], known)
+  assert.deepEqual(prompt.s.inputs.images, ['i', 0])
 })
 
 test('a saída que repete o tipo do que entra liga no que a entrada aceita', () => {

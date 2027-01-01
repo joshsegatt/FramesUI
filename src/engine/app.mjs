@@ -3,7 +3,7 @@
 // duração e seed) nas abas Imagem e Vídeo. Os nós continuam lá, a um clique.
 import { parseCatalog, toPrompt } from '../renderer/flow/graph.mjs'
 import { importFlow } from '../renderer/flow/import.mjs'
-import { isLink, put, samplerOf, textNode } from './image.mjs'
+import { isLink, isRewrite, put, samplerOf, textNode } from './image.mjs'
 import { decodeInBlocks } from './video.mjs'
 import { tr } from '../i18n.mjs'
 import { MOTION_FRAMES } from './motion.mjs'
@@ -31,7 +31,7 @@ function valueOf(prompt, v) {
   for (let i = 0; i < 5 && isLink(v); i++) {
     const src = prompt[/** @type {[string, number]} */ (v)[0]]
     if (!src) return undefined
-    v = 'value' in src.inputs ? src.inputs.value : src.class_type === 'StringConcatenate' ? src.inputs.string_b : undefined
+    v = 'value' in src.inputs ? src.inputs.value : src.class_type === 'StringConcatenate' ? src.inputs.string_b : isRewrite(prompt, src) ? src.inputs.on_false : undefined
   }
   return v
 }
@@ -58,8 +58,7 @@ const isCalc = (prompt, v) => isLink(v) && valueOf(prompt, v) === undefined && !
  * Chaves que mandam a descrição para um modelo de texto reescrever antes de gerar (LTX: mais de 1 minuto a cada descrição nova).
  * Desligada, vale o texto do lado on_false, que é o do usuário. @param {Prompt} prompt
  */
-const rewriteSwitches = prompt =>
-  Object.values(prompt).filter(n => n.class_type === 'ComfySwitchNode' && isLink(n.inputs.on_false) && isLink(n.inputs.on_true) && prompt[/** @type {[string, number]} */ (n.inputs.on_true)[0]]?.class_type.startsWith('TextGenerate'))
+const rewriteSwitches = prompt => Object.values(prompt).filter(n => isRewrite(prompt, n) && n.inputs.on_false !== undefined)
 
 /**
  * Latente com tamanho: o que define largura, altura e (em vídeo) o número de quadros. O do Causal Forcing (ARVideoI2V, o vídeo
@@ -95,7 +94,11 @@ export function appSpec(template, objectInfo) {
   const controls = []
   const base = { prompt, controls, output: /** @type {AppSpec['output']} */ (output), size: /** @type {[number, number] | null} */ (null), fps: 0, frameStep: 1 }
   if (Object.keys(errors).length) return { ...base, unsupported: tr('This workflow does not open in simple mode: it has unconnected inputs. Open it in nodes.') }
-  if (output === 'other' || output === 'audio') return { ...base, unsupported: tr("This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.") }
+  // As prévias de um fluxo de 3D são imagens, mas o resultado não.
+  const solid = types.some(t => catalog[t]?.outputNode && /3D|GLB|Mesh/.test(t))
+  if (solid || output === 'other' || output === 'audio') return { ...base, unsupported: tr("This workflow's result (audio, 3D or text) does not show in simple mode yet. Open it in nodes.") }
+  // No modo simples, trocar uma pessoa pede autorização e confere a idade (swap.mjs); este fluxo não passa por nada disso.
+  if (Object.values(prompt).some(n => Object.values(n.inputs).some(v => /character_swap/.test(String(v))))) return { ...base, unsupported: tr('Putting one person in the place of another in a photo does not open in simple mode. Open it in nodes.') }
   // Vídeo de entrada: só os fluxos que o transformam inteiro. Os que geram de novo (têm seed) trabalham num tamanho fixo e cortariam o
   // vídeo da pessoa; os de ampliar guardam o vídeo ampliado inteiro na memória, e o Ampliar do Histórico faz o mesmo em partes.
   const clips = Object.entries(prompt).filter(([, n]) => /^(LoadVideo|VHS_LoadVideo)/.test(n.class_type))
@@ -161,7 +164,7 @@ export function appSpec(template, objectInfo) {
     controls.push({ id: 'text', kind: 'text', label: tr('Description'), node: idOf(positive), field: /** @type {string} */ (textField(positive)), value: String(valueOf(prompt, positive.inputs[/** @type {string} */ (textField(positive))]) ?? '') })
   } else {
     // Sem texto ligado ao amostrador: o que a chave de reescrever recebe; senão, o primeiro campo de texto longo do fluxo.
-    const direct = rewriteSwitches(prompt).map(n => /** @type {[string, number]} */ (n.inputs.on_false)[0])
+    const direct = rewriteSwitches(prompt).flatMap(n => (isLink(n.inputs.on_false) ? [/** @type {[string, number]} */ (n.inputs.on_false)[0]] : []))
     for (const [id, n] of [...direct.map(id => /** @type {const} */ ([id, prompt[id]])), ...Object.entries(prompt)]) {
       const def = catalog[n.class_type]
       const field = def?.inputs.find(i => i.widget?.kind === 'text' && i.widget.multiline && typeof n.inputs[i.name] === 'string')?.name

@@ -623,6 +623,7 @@
   "This model is split into several parts, a format FramesUI does not open. Look for a version in a single .safetensors file.": "Dieses Modell ist in mehrere Teile aufgeteilt, ein Format, das FramesUI nicht öffnet. Suche eine Version in einer einzigen .safetensors-Datei.",
   "This model's workflow does not open: {0}": "Der Workflow dieses Modells lässt sich nicht öffnen: {0}",
   "This result has no saved workflow.": "Zu diesem Ergebnis ist kein Workflow gespeichert.",
+  "Putting one person in the place of another in a photo does not open in simple mode. Open it in nodes.": "Eine Person auf einem Foto durch eine andere zu ersetzen öffnet sich nicht im einfachen Modus. Öffne es in Nodes.",
   "This workflow builds its own text, so simple mode cannot change it. Open it in nodes.": "Dieser Workflow baut seinen Text selbst zusammen, deshalb kann der einfache Modus ihn nicht ändern. Öffne ihn in den Nodes.",
   "This workflow does not open in simple mode.": "Dieser Workflow lässt sich im einfachen Modus nicht öffnen.",
   "This workflow does not open in simple mode. Open it in nodes.": "Dieser Workflow lässt sich im einfachen Modus nicht öffnen. Öffne ihn in den Nodes.",

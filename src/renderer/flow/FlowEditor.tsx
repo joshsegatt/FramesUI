@@ -1662,10 +1662,11 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
 
   /** O que impede o fluxo de rodar: o nó que o motor não tem vem antes das entradas soltas. Leva a vista ao primeiro com erro deste plano. */
   const tellErrors = (errors: Record<string, string>, nodes: FlowNode[]) => {
-    const lacking = [...new Set(nodes.flatMap(n => (errors[n.id] && !base[n.type] ? [errors[n.id]] : [])))]
+    const gone = nodes.filter(n => errors[n.id] && !base[n.type])
+    const lacking = [...new Set(gone.map(n => errors[n.id]))]
     setNote({ kind: 'error', text: errors[''] ?? (lacking.slice(0, 3).join(' ') || tr('Some nodes have missing inputs. They are marked in red.')) })
     const here = prefixOf(book.path)
-    const ids = new Set(Object.keys(errors).flatMap(id => (id && id.startsWith(here) ? [id.slice(here.length).split(':')[0]] : [])))
+    const ids = new Set((gone.length ? gone.map(n => n.id) : Object.keys(errors)).flatMap(id => (id && id.startsWith(here) ? [id.slice(here.length).split(':')[0]] : [])))
     const first = now.current.nodes.find(n => ids.has(n.id))
     if (!first) return
     const box = flow.getNodesBounds([first.id])

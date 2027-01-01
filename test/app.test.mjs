@@ -116,3 +116,25 @@ test('vídeo de entrada: ampliar vai para o botão Ampliar, e quem gera um víde
   assert.match(appSpec(fixture('utility-gan_upscaler'), info).unsupported, /click Upscale/)
   assert.match(appSpec(fixture('video_wan2_2_5B_fun_control'), info).unsupported, /makes a new video/)
 })
+
+test('fluxo de 3D com prévias em imagem, e o que troca uma pessoa numa foto, ficam nos nós', () => {
+  const solid = { ...info, Save3D: { input: { required: { image: ['IMAGE'] } }, output: [], output_node: true } }
+  const graph = { 1: { class_type: 'LoadImage', inputs: { image: 'a.png' } }, 2: { class_type: 'PreviewImage', inputs: { images: ['1', 0] } }, 3: { class_type: 'Save3D', inputs: { image: ['1', 0] } } }
+  assert.match(appSpec(graph, solid).unsupported, /3D/)
+  const swap = { ...graph, 3: { class_type: 'SaveImage', inputs: { images: ['1', 0], filename_prefix: 'image_character_swap' } } }
+  assert.match(appSpec(swap, info).unsupported, /in the place of another/)
+})
+
+test('a chave de reescrever com o texto escrito nela mesma: é ele que a pessoa muda', () => {
+  const swaps = { ...info, TextGenerateX: { input: { required: { prompt: ['STRING', { multiline: true }] } }, output: ['STRING'] } }
+  const graph = structuredClone(appSpec(fixture('image_z_image_turbo'), info).prompt)
+  const [id, text] = Object.entries(graph).find(([, n]) => n.class_type === 'CLIPTextEncode')
+  graph.gen = { class_type: 'TextGenerateX', inputs: { prompt: 'x' } }
+  graph.pick = { class_type: 'ComfySwitchNode', inputs: { switch: true, on_false: 'a castle', on_true: ['gen', 0] } }
+  text.inputs.text = ['pick', 0]
+  const spec = appSpec(graph, swaps)
+  assert.deepEqual([spec.unsupported, spec.controls.find(c => c.kind === 'text')?.value], [null, 'a castle'])
+  const { prompt } = appPrompt(spec, { text: 'um farol' })
+  assert.ok(prompt[id])
+  assert.deepEqual([prompt.pick.inputs.on_false, prompt.pick.inputs.switch], ['um farol', false])
+})

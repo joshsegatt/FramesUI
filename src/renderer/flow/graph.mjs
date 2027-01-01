@@ -288,19 +288,23 @@ export function runnable(nodes, edges, catalog) {
   }
   for (const b of nodes.filter(n => n.mode === 4 && !isVirtual(n.id))) {
     const into = es.filter(e => e.target === b.id)
-    // Como no ComfyUI: a entrada na mesma posição da saída, se o tipo serve, e só depois a primeira ligada do mesmo tipo. Assim o negativo não vira
-    // o positivo. Lá as portas só de ligação vêm antes dos campos.
-    const inputs = inputsOf(b)
-    const ports = catalog[b.type]
-      ? [...inputs.filter(i => i.link), ...inputs.filter(i => !i.link)].flatMap(i => /** @type {[string, string][]} */ (inputType(i) ? [[i.name, inputType(i)]] : []))
-      : Object.entries(b.io?.inputs ?? {})
+    // Como no ComfyUI: a entrada na mesma posição da saída, se ela serve à saída e a quem recebe; depois, das ligadas, a do tipo exato de
+    // quem recebe e a primeira que serve. Assim o negativo não vira o positivo. Lá as portas só de ligação vêm antes dos campos.
+    const portsOf = (/** @type {FlowNode | undefined} */ n) => {
+      if (!n || !catalog[n.type]) return Object.entries(n?.io?.inputs ?? {})
+      const inputs = inputsOf(n)
+      return [...inputs.filter(i => i.link), ...inputs.filter(i => !i.link)].flatMap(i => /** @type {[string, string][]} */ (inputType(i) ? [[i.name, inputType(i)]] : []))
+    }
+    const ports = portsOf(b)
     es = es.flatMap(e => {
       if (e.target === b.id) return []
       if (e.source !== b.id) return [e]
       const k = Number(e.sourceHandle.slice(1))
       const type = catalog[b.type]?.outputs[k]?.type ?? b.io?.outputs[k]
       const wired = (/** @type {string} */ name) => into.find(i => i.targetHandle === `i:${name}`)
-      const src = !type ? undefined : ports[k] && compatible(ports[k][1], type) ? wired(ports[k][0]) : ports.flatMap(p => (p[1] === type && wired(p[0])) || [])[0]
+      const wants = portsOf(nodes.find(n => n.id === e.target)).find(p => `i:${p[0]}` === e.targetHandle)?.[1] ?? type
+      const first = (/** @type {(t: string) => boolean} */ fits) => ports.flatMap(p => (fits(p[1]) && wired(p[0])) || [])[0]
+      const src = !type ? undefined : ports[k] && compatible(ports[k][1], type) && compatible(ports[k][1], wants) ? wired(ports[k][0]) : (first(t => t === wants) ?? first(t => compatible(t, wants) && compatible(t, type)))
       return src ? [{ ...e, source: src.source, sourceHandle: src.sourceHandle }] : []
     })
   }

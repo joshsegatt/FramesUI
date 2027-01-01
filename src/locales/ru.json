@@ -627,6 +627,7 @@
   "This model is split into several parts, a format FramesUI does not open. Look for a version in a single .safetensors file.": "Эта модель разделена на части, такой формат FramesUI не открывает. Найдите версию в одном файле .safetensors.",
   "This model's workflow does not open: {0}": "Рабочий процесс этой модели не открывается: {0}",
   "This result has no saved workflow.": "У этого результата нет сохранённого рабочего процесса.",
+  "Putting one person in the place of another in a photo does not open in simple mode. Open it in nodes.": "Замена одного человека другим на фото не открывается в простом режиме. Откройте в узлах.",
   "This workflow builds its own text, so simple mode cannot change it. Open it in nodes.": "Этот рабочий процесс сам формирует текст, поэтому простой режим не может его изменить. Откройте его в редакторе узлов.",
   "This workflow does not open in simple mode.": "Этот рабочий процесс не открывается в простом режиме.",
   "This workflow does not open in simple mode. Open it in nodes.": "Этот рабочий процесс не открывается в простом режиме. Откройте его в редакторе узлов.",
