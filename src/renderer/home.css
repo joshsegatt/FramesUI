@@ -211,6 +211,13 @@
 .app[data-home] .composer-row :is(.btn:not(.primary), .pick):is(:hover, [aria-expanded='true']) {
   background: rgb(255 255 255 / 0.18);
 }
+.first-frame img {
+  width: 24px;
+  height: 24px;
+  margin-left: -5px;
+  border-radius: 6px;
+  object-fit: cover;
+}
 .app[data-home] .composer-row .btn.on {
   background: var(--text);
   color: #151212;

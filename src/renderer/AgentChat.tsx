@@ -48,7 +48,7 @@ import {
   XIcon,
   type Icon,
 } from '@phosphor-icons/react'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { CopyButton, Reply, spent, StepDetail, WorkLog } from './AgentParts'
 import { FilmCard, filmTalks, type FilmTalk } from './AgentFilm'
 import { docNow, loadFilm, mk, stopFilm, subscribe, workNow } from './film'
@@ -342,7 +342,8 @@ interface Props {
   historyNow: () => Entry[]
   /** O modelo do elenco e do storyboard. */
   klein: EditInfo | null
-  onDownloadKlein: () => void
+  /** Baixar o FLUX.2 Klein: o botão com o tamanho ou, baixando, o andamento. */
+  getKlein: (className?: string) => ReactNode
   /** Abre o filme na mesa do Studio, e a página onde a conta do OpenRouter é ligada. */
   onStudio: (doc: FilmDoc) => void
   onCloud: () => void
@@ -397,7 +398,7 @@ export function liveTurns(all: AgentTurn[], ev: AgentLive): AgentTurn[] {
   })
 }
 
-export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [], onPhoto, snack = null, historyNow, klein, onDownloadKlein, onStudio, onCloud }: Props) {
+export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue, leave, onResults, onShow, goBack, openCarousel, memory, setMemory, chats, onOpenChat, onNewChat, onDeleteChat, chatId, setError, asleep = false, history = [], onPhoto, snack = null, historyNow, klein, getKlein, onStudio, onCloud }: Props) {
   const [text, setWords] = useState(draft)
   const setText = (words: string) => {
     draft = words
@@ -1455,7 +1456,7 @@ export function AgentChat({ turns, setTurns, open, setOpen, prefs, runs, enqueue
                     }}
                     onStop={() => stop(t)}
                     onStudio={onStudio}
-                    onDownloadKlein={onDownloadKlein}
+                    getKlein={getKlein}
                     onCloud={onCloud}
                     onError={setError}
                     onBoard={showBoard && t.film.id === filmId}

@@ -112,6 +112,7 @@ try {
   await js(`${go}.click()`)
   await waitFor('baixando', `${go}.disabled && !!document.querySelector('.starter .dl')`, 5)
   fail(await js(`document.querySelector('.composer textarea').value.length > 10`), 'O campo vazio não ganhou a ideia da cena.')
+  fail(await js(`${go}.innerText.includes('50%')`), `O botão não diz quanto baixou: ${await js(`${go}.innerText`)}`)
   await app.shot('291-primeira-baixando')
   await waitFor('a imagem sozinha', `!!document.querySelector('.result > img')`, 40)
   fail(history().length === before + 1, 'Um clique tinha de fazer uma imagem só.')
@@ -121,7 +122,7 @@ try {
   await waitFor('Início', `!!document.querySelector('.app[data-home]')`, 10)
   await js(`(() => { const t = document.querySelector('.composer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await js(`(async () => {
-    const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }); c.getContext('2d').fillRect(0, 0, 1024, 1024)
+    const c = Object.assign(document.createElement('canvas'), { width: 768, height: 1344 }); c.getContext('2d').fillRect(0, 0, 768, 1344)
     const dt = new DataTransfer(); dt.items.add(new File([await new Promise(r => c.toBlob(r, 'image/png'))], 'minha.png', { type: 'image/png' }))
     for (const type of ['dragover', 'drop']) { document.querySelector('.composer textarea').dispatchEvent(new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true })); await new Promise(r => setTimeout(r, 200)) }
   })()`)
@@ -129,7 +130,8 @@ try {
   await sleep(400)
   await app.shot('292-foto-animar')
   await js(`${labeled('.result .btn', 'Animar')}.click()`)
-  await waitFor('primeiro quadro', `document.querySelector('.start-img img')?.naturalWidth === 1024`, 15)
+  await waitFor('primeiro quadro', `document.querySelector('.start-img img')?.naturalWidth === 768`, 15)
+  fail(await js(`document.querySelector('.composer .first-frame img')?.naturalWidth === 768 && document.querySelector('.composer .pick select').value === '9:16'`), 'A foto em pé tinha de aparecer no campo e pedir um vídeo em pé.')
   fail(/comes alive/.test(await js(`document.querySelector('.composer textarea').value`)), 'Animar sem texto tinha de escrever um pedido.')
   await waitFor('pronto para gerar o vídeo', `!${go}.disabled`, 10)
 
@@ -459,6 +461,64 @@ try {
   fail(!cutChip, 'A frase da referência está cortada.')
   await js(`document.querySelector('[data-basic=refs] .btn').click()`)
   await waitFor('de volta ao Básico, com a referência', `document.querySelectorAll('.refs img').length > 0`, 5)
+
+  // 15. Com o Editar aberto, "Usar" um modelo mostra a aba Imagem com ele, não a foto que estava sendo editada.
+  const edits = `[...document.querySelectorAll('.result .btn')].find(b => b.innerText.trim() === 'Editar')`
+  await nav('home')
+  await js(`document.querySelector('.recent .grid button').click()`)
+  await waitFor('Editar', `!!${edits}`, 10)
+  await js(`${edits}.click()`)
+  await waitFor('o Editar aberto', `!!document.querySelector('.editing')`, 10)
+  await nav('models')
+  const uses = `[...document.querySelectorAll('.model-row .model-actions > .btn')].find(b => b.innerText.trim() === 'Usar' && !/wan|RealESRGAN/i.test(b.closest('.model-row').innerText))`
+  await waitFor('um modelo de imagem', `!!${uses}`, 15)
+  await js(`${uses}.click()`)
+  await waitFor('a aba Imagem', `document.querySelector('.app').dataset.view === 'image'`, 10)
+  await sleep(400)
+  fail(!(await js(`!!document.querySelector('.editing')`)), 'Usar um modelo caiu de volta no Editar.')
+
+  // 16. Sem o modelo do Carrossel e do Estúdio, e sem o do Vídeo: o andamento e o Cancelar à vista, e a falha dita em qualquer página.
+  await handler('frames:tools', `return was(...a).then(t => ({ ...t, edit: { ...t.edit, missing: 1, toGet: 10e9 } }))`)
+  await handler('frames:video-status', `return was(...a).then(s => ({ ...s, ready: false, missing: ['wan.safetensors'] }))`)
+  await host.js(`(() => {
+    const { ipcMain, BrowserWindow } = process.getBuiltinModule('module').createRequire(process.cwd() + '/x.js')('electron')
+    globalThis.say = (template, v) => BrowserWindow.getAllWindows().forEach(w => w.webContents.send('frames:download', { template, ...v }))
+    ipcMain.removeHandler('frames:download')
+    ipcMain.handle('frames:download', (_, name) => void (globalThis.wanted = name, say(name, { file: 'm.safetensors', index: 1, count: 1, received: 3e9, total: 1e10, speed: 48e6 })))
+  })()`)
+  const alarm = `document.querySelector('.toast.alarm')?.innerText ?? ''`
+  const gate = async (/** @type {string} */ where, /** @type {string} */ button, /** @type {string} */ bar) => {
+    await waitFor(`${where}: Baixar`, `!!${button}`, 15)
+    await js(`${button}.click()`)
+    await waitFor(`${where}: o andamento`, `/30%|GB/.test(document.querySelector('${bar}')?.innerText ?? '') && /Cancelar/.test(document.querySelector('${bar}').innerText)`, 10)
+    await sleep(300)
+    await app.shot(`298-baixando-${where}`)
+    for (const [w, h] of [[960, 640], [1440, 900]]) {
+      await size(w, h)
+      await scan(`${where} baixando ${w}`)
+    }
+    await host.js(`say(wanted, { error: 'o disco encheu' })`)
+    await waitFor(`${where}: a falha dita`, `/o disco encheu/.test(${alarm})`, 5)
+    await waitFor(`${where}: Baixar de volta`, `!!${button}`, 10)
+    await js(`document.querySelector('.toast.alarm .btn').click()`)
+  }
+  await js('location.reload()')
+  await sleep(1500)
+  await waitFor('app de volta', `!!document.querySelector('.foot .ready')`, 60)
+  await host.js(`globalThis.answer?.()`)
+  await js(`document.querySelector('#side-more .nav-item:has([data-icon=carousel])').click()`)
+  await gate('carrossel', `document.querySelector('.carousel-empty .btn.primary')`, '.carousel-empty .dl')
+  await js(`document.querySelector('.top [role=tab]:nth-of-type(4)').click()`)
+  await gate('estudio', `document.querySelector('.studio-klein .btn')`, '.studio-klein .dl')
+  await js(`document.querySelector('.top [role=tab]:nth-of-type(2)').click()`)
+  await gate('video', `document.querySelector('.notice .btn.primary')`, '.notice-load')
+  // Cancelar foi escolha da pessoa: nenhum aviso para fechar.
+  await host.js(`say('utility-gan_upscaler', { error: 'sem internet' })`)
+  await waitFor('a falha de um modelo que não está na tela', `/sem internet/.test(${alarm})`, 5)
+  await js(`document.querySelector('.toast.alarm .btn').click()`)
+  await host.js(`say('utility-gan_upscaler', { error: 'Download cancelado. Clique em Baixar para continuar de onde parou.' })`)
+  await sleep(500)
+  fail(!(await js(alarm)), `Cancelar virou aviso: ${await js(alarm)}`)
 
   console.log('verify:buttons: ok')
 } catch (err) {

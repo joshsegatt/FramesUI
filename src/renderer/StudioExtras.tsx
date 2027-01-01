@@ -216,7 +216,6 @@ export function useNeeds<T extends { template: string; missing: number }>(ask: (
     read()
     const off = window.api.onDownload(ev => {
       if ('file' in ev) return void (live && ev.template === info?.template && setPct(ev.total ? (100 * ev.received) / ev.total : 0))
-      if ('error' in ev && ev.template === info?.template) onError(ev.error)
       setPct(null)
       read()
     })

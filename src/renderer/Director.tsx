@@ -72,7 +72,8 @@ interface Props {
   enqueue: (run: Run) => void
   leave: (id: string) => void
   onResults: (entries: Entry[]) => void
-  onDownloadKlein: () => void
+  /** Baixar o FLUX.2 Klein: o botão com o tamanho ou, baixando, o andamento. */
+  getKlein: (className?: string) => ReactNode
   /** Abre a página dos modelos pagos, onde a conta é ligada. */
   onCloud: () => void
   /** Abre um resultado no palco, onde está o Ampliar. */
@@ -140,7 +141,7 @@ type Side = keyof typeof SIDES
 
 const errorOf = ({ doc, studio }: Omit<Work, 'making' | 'dirty'>) => `studio.error.${doc?.id ?? studio ?? 'cinema'}`
 
-export function Director({ history, klein, enqueue, leave, onResults, onDownloadKlein, onCloud, onOpen }: Props) {
+export function Director({ history, klein, enqueue, leave, onResults, getKlein, onCloud, onOpen }: Props) {
   const { doc, studio, making } = useSyncExternalStore(subscribe, workNow)
   const [idea, setIdea] = useKept('studio.idea', '')
   const [format, setFormat] = useKept<FilmFormat>('studio.format', '9:16')
@@ -464,12 +465,10 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         {elements.length > 0 && <small className="studio-hint">{tr('Type @ to bring in your saved characters and places.')}</small>}
       </div>
       {!!klein?.missing && (
-        <p className="studio-klein">
+        <div className="studio-klein">
           {tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}
-          <button className="btn small" onClick={onDownloadKlein}>
-            {tr('Download')}
-          </button>
-        </p>
+          {getKlein()}
+        </div>
       )}
       {studio && <StudioNeeds studio={kind} onError={setError} />}
       {error && (
@@ -547,9 +546,7 @@ export function Director({ history, klein, enqueue, leave, onResults, onDownload
         </header>
         <div className="carousel-empty">
           <p>{tr('The Director uses FLUX.2 Klein for the cast and the storyboard: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}</p>
-          <button className="btn primary" onClick={onDownloadKlein}>
-            {tr('Download')}
-          </button>
+          {getKlein('btn primary')}
         </div>
       </section>
     )

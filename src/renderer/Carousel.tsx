@@ -3,7 +3,7 @@
 // panorama, cada slide continua o anterior; o modelo de visão confere cada slide contra a capa e o que destoa é refeito uma vez;
 // o texto de cada slide é desenhado aqui (carousel/render.ts), com o kit da marca, e continua editável; a prévia mostra o post num
 // celular; exportar grava 01.jpg… e a legenda numa pasta, ou tudo num .zip.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, ArrowClockwiseIcon, DownloadSimpleIcon, FileZipIcon, ImagesIcon, MinusIcon, PaletteIcon, PlusIcon, SparkleIcon, TrashIcon, VideoCameraIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { newRun, type Run } from './queue'
 import { drawSlide, fontsReady, loadBitmap, overlayBytes, slideBytes, type Font, type SlideArt } from './carousel/render'
@@ -27,7 +27,8 @@ interface Props {
   enqueue: (run: Run) => void
   leave: (id: string) => void
   onResults: (entries: Entry[]) => void
-  onDownloadKlein: () => void
+  /** Baixar o FLUX.2 Klein: o botão com o tamanho ou, baixando, o andamento. */
+  getKlein: (className?: string) => ReactNode
   /** Tema pedido pelo Agente ("faz um carrossel sobre..."): preenche o começo; quem planeja continua sendo a pessoa. */
   start?: { brief: string; slides?: number; at: number } | null
   /** O tema já foi usado: quem guarda solta (voltar à página não o põe de novo por cima do que a pessoa escreveu). */
@@ -288,7 +289,7 @@ function BrandPanel({ kit, onChange }: { kit: BrandKit; onChange: (kit: BrandKit
   )
 }
 
-export function Carousel({ history, klein, enqueue, leave, onResults, onDownloadKlein, start, onStarted }: Props) {
+export function Carousel({ history, klein, enqueue, leave, onResults, getKlein, start, onStarted }: Props) {
   const { doc, covers: coverSet, making } = useSyncExternalStore(subscribe, () => work)
   const [saved, setSaved] = useState<CarouselDoc[]>([])
   const [brief, setBrief] = useKept('carousel.brief', '')
@@ -664,10 +665,7 @@ export function Carousel({ history, klein, enqueue, leave, onResults, onDownload
         </header>
         <div className="carousel-empty">
           <p>{tr('The carousel uses FLUX.2 Klein, the model of Edit, so all the slides share one look: {0} to download the first time.', `${num(Math.round(klein.toGet / 1e8) / 10)} GB`)}</p>
-          <button className="btn primary" onClick={onDownloadKlein}>
-            <DownloadSimpleIcon size={16} />
-            {tr('Download')}
-          </button>
+          {getKlein('btn primary')}
         </div>
       </section>
     )
