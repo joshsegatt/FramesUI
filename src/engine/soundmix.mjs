@@ -50,13 +50,15 @@ export const listenPrompt = (audio, from, seconds) => ({
 })
 /**
  * O motor grava um som de mais de dois canais (5.1) como se fosse estéreo, com os canais intercalados, e ele sai comprido e grave. Aqui
- * volta a ser o que era, em dois canais: os da frente, com o do meio, que é o da voz. @param {Pcm} p do listenPrompt @param {number} seconds o que ele dura @returns {Pcm}
+ * volta a ser o que era, em dois canais: os da frente, com o do meio, que é o da voz. O silêncio do
+ * fim sai: quem mistura faz a música sumir aos poucos onde ela acaba. @param {Pcm} p do listenPrompt @param {number} seconds o que ele dura @returns {Pcm}
  */
 export function twoChannels(p, seconds) {
   const n = Math.round((p.channels.length * p.channels[0].length) / (seconds * p.rate))
-  if (n < 3) return p
   const at = (/** @type {number} */ k) => p.channels[k % 2][k >> 1]
-  return { rate: p.rate, channels: [0, 1].map(c => Float32Array.from({ length: Math.floor((p.channels[0].length * 2) / n) }, (_, i) => at(i * n + c) + at(i * n + 2) * Math.SQRT1_2)) }
+  const lanes = n < 3 ? p.channels : [0, 1].map(c => Float32Array.from({ length: Math.floor((p.channels[0].length * 2) / n) }, (_, i) => at(i * n + c) + at(i * n + 2) * Math.SQRT1_2))
+  const end = Math.max(...lanes.map(x => x.findLastIndex(v => Math.abs(v) > 1e-4))) + 1
+  return { rate: p.rate, channels: lanes.map(x => x.subarray(0, end)) }
 }
 
 /** O volume (RMS) a cada `step` segundos, os dois canais juntos. @param {Pcm} p @param {number} [step] */

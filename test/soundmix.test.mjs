@@ -164,12 +164,19 @@ test('o som 5.1, que o motor grava intercalado em dois canais, volta ao tempo e 
   const mixed = Float32Array.from({ length: n * seconds * RATE }, (_, k) => tone(hz[k % n], 0.2)(Math.floor(k / n) / RATE))
   const saved = { rate: RATE, channels: [0, 1].map(c => mixed.filter((_, k) => k % 2 === c)) }
   const back = twoChannels(saved, seconds)
-  assert.deepEqual(back.channels.map(x => x.length), [seconds * RATE, seconds * RATE])
-  for (let i = 0; i < seconds * RATE; i += 777) for (const c of [0, 1]) assert.ok(Math.abs(back.channels[c][i] - (tone(hz[c], 0.2)(i / RATE) + tone(440, 0.2)(i / RATE) * Math.SQRT1_2)) < 1e-4)
-  const two = pcm(2, tone(300, 0.2))
-  assert.equal(twoChannels(two, 2), two)
-  const one = { rate: 44100, channels: [new Float32Array(88200)] }
-  assert.equal(twoChannels(one, 2), one)
+  for (const x of back.channels) assert.ok(Math.abs(x.length - seconds * RATE) < 9)
+  for (let i = 0; i < seconds * RATE - 9; i += 777) for (const c of [0, 1]) assert.ok(Math.abs(back.channels[c][i] - (tone(hz[c], 0.2)(i / RATE) + tone(440, 0.2)(i / RATE) * Math.SQRT1_2)) < 1e-4)
+  // Mono e estéreo ficam como são, sem o silêncio que completou a música curta: o fim suave cai onde ela acaba.
+  const one = { rate: 44100, channels: [Float32Array.from({ length: 88200 }, (_, i) => (i < 44100 ? 0.3 : 0))] }
+  assert.deepEqual(twoChannels(one, 2), { rate: 44100, channels: [one.channels[0].subarray(0, 44100)] })
+  const short = pcm(6, t => (t < 3 ? tone(300, 0.2)(t) : 0))
+  const end = envelope(mixdown([{ pcm: twoChannels(short, 6), at: 0, seconds: 6, gain: 0, out: 0.6 }], 6), 0.05)
+  assert.ok(end[59] < end[20] * 0.1, 'a música curta some aos poucos')
+  // Só silêncio: nada a misturar, e nada quebra.
+  const none = twoChannels(pcm(2, () => 0), 2)
+  assert.equal(none.channels[0].length, 0)
+  assert.deepEqual(songUnder(none, [], 2).channels[0], new Float32Array(2 * RATE))
+  assert.equal(steadyFrom(none, 2), null)
 })
 
 test('WAV: cabeçalho e amostras', () => {
