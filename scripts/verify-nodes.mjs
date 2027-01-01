@@ -56,6 +56,10 @@ try {
     await sleep(200)
   }
   await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
+  // As abas da rodada anterior ficam no perfil da prova, e com 12 abertas o app não abre outra.
+  await js(`Object.keys(localStorage).filter(k => k.startsWith('frames.flow')).forEach(k => localStorage.removeItem(k)); location.reload()`)
+  await sleep(1500)
+  await waitFor('motor ligado', '!!document.querySelector(".foot .ready")', 120)
   await speak('pt-BR')
 
   // ---- Fluxos do ComfyUI: medidos na tela, nenhum nó em cima de outro
