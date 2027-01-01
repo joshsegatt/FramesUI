@@ -1,6 +1,7 @@
 import { PushPinIcon } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { FlowEditor } from './flow/FlowEditor'
+import { readFlowFile } from './flow/import.mjs'
 import { Carousel } from './Carousel'
 import { Director } from './Director'
 import { enterStudio, openFilm, serveAgents } from './film'
@@ -1464,8 +1465,17 @@ export function App() {
       setAlarm(message(err))
     }
   }
+  const openFlowFile = async (file: File) => {
+    try {
+      setIncoming({ key: Date.now(), name: file.name.replace(/\.\w+$/, ''), json: readFlowFile(file.name, new Uint8Array(await file.arrayBuffer())) })
+      go('flow')
+    } catch (err) {
+      setError(message(err))
+    }
+  }
   const takePhoto = (file: File | undefined) => {
     if (!file || !dropText) return
+    if (/\.(json|frames)$/i.test(file.name)) return void openFlowFile(file)
     if (view === 'agent') return void photoForAgent(file)
     if (appSlots.length) void pickAppImage((appSlots.find(c => !appImages[c.id]) ?? appSlots[0]).id, file)
     else void (isVideo ? pickStart(file) : openPhoto(file))

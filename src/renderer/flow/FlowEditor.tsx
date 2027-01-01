@@ -1660,6 +1660,18 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     }
   }
 
+  /** O que impede o fluxo de rodar: o nó que o motor não tem vem antes das entradas soltas. Leva a vista ao primeiro com erro deste plano. */
+  const tellErrors = (errors: Record<string, string>, nodes: FlowNode[]) => {
+    const lacking = [...new Set(nodes.flatMap(n => (errors[n.id] && !base[n.type] ? [errors[n.id]] : [])))]
+    setNote({ kind: 'error', text: errors[''] ?? (lacking.slice(0, 3).join(' ') || tr('Some nodes have missing inputs. They are marked in red.')) })
+    const here = prefixOf(book.path)
+    const ids = new Set(Object.keys(errors).flatMap(id => (id && id.startsWith(here) ? [id.slice(here.length).split(':')[0]] : [])))
+    const first = now.current.nodes.find(n => ids.has(n.id))
+    if (!first) return
+    const box = flow.getNodesBounds([first.id])
+    void flow.setCenter(box.x + box.width / 2, box.y + box.height / 2, { zoom: Math.max(flow.getZoom(), START_WIDE), duration: 250 })
+  }
+
   // kind: o formato do FramesUI (o nome do fluxo passa a ser o do arquivo) ou, para levar ao ComfyUI (sem o nome dele na tela), o .json do editor dele ou o pedido de API.
   const saveFile = async (kind: 'frames' | 'comfy' | 'api' = 'frames') => {
     setSaveMenu(false)
@@ -1671,7 +1683,7 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
         const { nodes, edges } = flatten(whole)
         const { prompt, errors } = toApi(nodes, edges, base)
         if (Object.keys(errors).length) {
-          setNote({ kind: 'error', text: errors[''] ?? tr('Some nodes have missing inputs. They are marked in red.') })
+          tellErrors(errors, nodes)
           patchLive(book.live, Object.keys(errors), id => (errors[id] ? { status: 'error', error: errors[id] } : null))
           return
         }
@@ -1760,12 +1772,12 @@ function Editor({ catalog: base, models, onSaved, incoming, onIncomingDone, onNe
     // Seed nova em cada execução, nos campos marcados.
     // Da segunda vez em diante, sem nenhum marcado, todas mudam: com a mesma seed, o motor devolveria o mesmo resultado.
     const seeded = reseed(whole, catalog, needed, turn > 0, Math.random, turn)
-    const { prompt, errors } = ask(seeded, goals)
+    const { prompt, errors, nodes: asked } = ask(seeded, goals)
     // Até um nó: só importam os erros do que esse nó precisa.
     const relevant = Object.fromEntries(Object.entries(errors).filter(([id]) => !needed || needed.has(id)))
     patchLive(live, Object.keys(relevant), (id, l) => (relevant[id] ? { status: 'error', error: relevant[id] } : l.status === 'error' ? { status: undefined, error: undefined } : null))
     if (Object.keys(relevant).length) {
-      setNote({ kind: 'error', text: relevant[''] ?? tr('Some nodes have missing inputs. They are marked in red.') })
+      tellErrors(relevant, asked)
       return
     }
     // Só com o pedido aceito: o que não roda não troca a seed que a pessoa fixou.
