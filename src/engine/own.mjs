@@ -4,7 +4,7 @@
 // o visual ou uma folha não tira nem marca como velho o que nenhum modelo fez.
 
 /** @typedef {Record<string, { class_type: string, inputs: Record<string, any> }>} Prompt */
-/** @typedef {{ own?: Record<string, number> }} Owned */
+/** @typedef {{ own?: Record<string, number>, covered?: string[] }} Owned */
 
 /** Quanto de um vídeo entra, em segundos: a montagem abre o plano inteiro na memória. */
 export const MAX_OWN = 20
@@ -13,6 +13,15 @@ export const OWN_STEP = 0.25
 
 /** @param {Owned} doc @param {string | null | undefined} file */
 export const isOwn = (doc, file) => !!file && doc.own?.[file] !== undefined
+/** A trilha toca por cima deste vídeo da pessoa, sem o som dele: o app não sabe se há fala ou só vento. @param {Owned} doc @param {string | null | undefined} file */
+export const isCovered = (doc, file) => !!file && !!doc.covered?.includes(file)
+/** @template {Owned & { film?: string }} D @param {D} doc @param {string} file @param {boolean} covered @returns {D} */
+export const withCovered = (doc, file, covered) => ({ ...doc, covered: [...(doc.covered ?? []).filter(f => f !== file), ...(covered ? [file] : [])], film: undefined })
+/**
+ * A trilha da pessoa divide o filme com o som dos vídeos dela? Só onde os planos são juntados e nenhum som é feito para o filme.
+ * @param {{ plan: { studio?: string }, song?: unknown, cut?: { sound?: string, plain?: boolean } }} doc
+ */
+export const songGivesWay = ({ plan, song, cut }) => !!song && (plan.studio === 'ad' || (plan.studio === 'anime' && !!cut?.plain) || ((plan.studio ?? 'cinema') === 'cinema' && (cut?.sound ?? 'simple') === 'simple'))
 
 /**
  * Os pedaços em que o vídeo é aberto, para um 4K de celular não encher a memória do PC.

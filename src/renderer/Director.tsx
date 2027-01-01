@@ -34,7 +34,7 @@ import {
 import { Studio, STUDIOS, type StudioKey, StudioBanner } from './Studio'
 import type { Run } from './queue'
 import { CAMERAS, keepLost, clipDue, continues, dropShot, editKept, frameDue, reviewOf, duplicateShot, editShot, endOf, FILM_FORMATS, looksFor, filmRoof, MAX_IN_SHOT, shotRoof, MIN_FILM, MIN_SHOT, moveShot, REQUIRED_TRAITS, restyle, SIZES, TRAITS, withProduct, withSet, withSong, withThing, filmsHere, takesOf, verdictOf, withMember } from '../engine/director.mjs'
-import { isOwn } from '../engine/own.mjs'
+import { isCovered, isOwn, songGivesWay } from '../engine/own.mjs'
 import { carried, nextEpisode } from '../engine/series.mjs'
 import { TEMPO_KEYS } from '../engine/set.mjs'
 import { AngleChip, CrewChip, CutPanel, Feelings, FightBeat, SetChip, SoundPick, TEMPO_NAMES, useCrew } from './StudioSet'
@@ -1189,7 +1189,7 @@ export function Director({ history, klein, enqueue, leave, onResults, getKlein, 
                 songs={songs}
                 seconds={total}
                 label={kind === 'clip' ? tr('Song') : tr('Soundtrack')}
-                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' || ((kind === 'ad' || (kind === 'cinema' && (doc.cut?.sound ?? 'simple') === 'simple')) && doc.clips.some(c => isOwn(doc, c))) ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
+                about={kind === 'clip' ? tr('The part of the song that becomes the video, as long as the film.') : kind === 'drama' || (songGivesWay({ ...doc, song: true }) && doc.clips.some(c => isOwn(doc, c) && !isCovered(doc, c))) ? tr('A song from the History or a file, playing low under the voices.') : tr('A song from the History or a file, over the whole film.')}
                 optional={kind !== 'clip'}
                 none={kind === 'anime' || kind === 'cinema' ? tr('None chosen') : undefined}
                 disabled={busy}

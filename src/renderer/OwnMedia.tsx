@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ImageSquareIcon } from '@phosphor-icons/react'
 import { dropOwn } from '../engine/director.mjs'
-import { isOwn, MAX_OWN, OWN_STEP } from '../engine/own.mjs'
+import { isCovered, isOwn, MAX_OWN, OWN_STEP, songGivesWay, withCovered } from '../engine/own.mjs'
 import { num, tr } from '../i18n.mjs'
 import { Consent } from './Consent'
 import { FileButton } from './FileButton'
@@ -51,12 +51,22 @@ export function OwnMedia({ doc, i, busy, change, use, onError }: Props) {
   const wide = !!size && size.ratio > shape
   const place: CSSProperties = { objectFit: 'cover', objectPosition: wide ? `${at * 100}% 50%` : `50% ${at * 100}%` }
   const latest = size ? Math.floor((size.seconds - MAX_OWN) / OWN_STEP) * OWN_STEP : 0
-  const clip = isOwn(doc, doc.clips[i])
+  const file = doc.clips[i]
+  const clip = isOwn(doc, file)
 
   if (!picked)
     return (
       <div className="desk-own" data-own>
         {(clip || isOwn(doc, doc.frames[i])) && <p>{clip ? tr('This shot is your video.') : tr('This shot starts from your photo.')}</p>}
+        {file && clip && songGivesWay(doc) && (
+          <label className="desk-check" data-gives-way>
+            <input type="checkbox" checked={!isCovered(doc, file)} disabled={busy} onChange={e => change(d => withCovered(d, file, !e.target.checked))} />
+            <span>
+              {tr('Lower the song for the sound of this video')}
+              <small>{tr('When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.')}</small>
+            </span>
+          </label>
+        )}
         <div className="desk-actions" inert={busy || undefined}>
           <FileButton className="btn small" accept={`image/png,image/jpeg,image/webp${photosOnly ? '' : ',video/mp4,video/quicktime'}`} onFile={pick}>
             <ImageSquareIcon size={14} />

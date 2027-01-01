@@ -6,7 +6,7 @@ import { BEST_TAKES, bestTake, clipDue, continues, endKey, endOf, filmsHere, fra
 import { overCap } from '../engine/cloudprice.mjs'
 import { hasMontage } from '../engine/montage.mjs'
 import { studioKind } from '../engine/studios.mjs'
-import { isOwn } from '../engine/own.mjs'
+import { isCovered, isOwn } from '../engine/own.mjs'
 import { trimOf } from '../engine/trim.mjs'
 import { captionLayers } from './captions'
 import { clean, usd } from './cloudkit'
@@ -600,7 +600,8 @@ export function filmRunner(deps: FilmDeps) {
         const trim = trimOf(d, shot)
         return trim ? [{ shot, from: trim[0], to: trim[1] }] : []
       })
-      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), ...(trims.length ? { trims } : {}), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(d.cut?.grain && !hasMontage(d.plan.studio) ? { grain: true } : {}), ...(made ? { cut: made } : {}) })
+      const covered = d.clips.flatMap((c, shot) => (isCovered(d, c) ? [shot] : []))
+      return window.api.directorFilm(run, { film: d.id, title: d.plan.title, clips: d.clips.filter((c): c is string => !!c), ...(trims.length ? { trims } : {}), ...(covered.length ? { covered } : {}), studio: d.plan.studio ?? 'cinema', ...(d.song ? { song: d.song } : {}), ...(d.cut?.grain && !hasMontage(d.plan.studio) ? { grain: true } : {}), ...(made ? { cut: made } : {}) })
     })
     if (e) patch(d.id, x => ({ ...x, film: e.file, uncut: cut && e.cuts === undefined }))
     setMaking([mk(d.id, 'film')], false)

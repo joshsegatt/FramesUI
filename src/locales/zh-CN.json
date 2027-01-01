@@ -2587,5 +2587,7 @@
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "付费视频仍在请求中。如果现在关闭，可能会扣费但你收不到视频。",
   "Sending the request: keep FramesUI open until it is accepted.": "正在发送请求：在它被接受之前，请不要关闭 FramesUI。",
   "The photo of the product goes along too.": "产品照片也会一起发送。",
-  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "已被接受，但还没能保存到这台电脑：请不要关闭 FramesUI。"
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "已被接受，但还没能保存到这台电脑：请不要关闭 FramesUI。",
+  "Lower the song for the sound of this video": "为此视频的声音降低音乐",
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.": "关闭后，音乐会盖过这个镜头，视频的声音不会进入影片。适合只有风声或街道噪声的视频。"
 }

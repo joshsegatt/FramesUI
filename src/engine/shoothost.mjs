@@ -372,12 +372,13 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
   }
   /**
    * A trilha com a voz dos vídeos da pessoa por cima (songUnder), ou null quando nenhum deles tem som. O que os modelos pagos mandaram de
-   * som continua dando lugar à trilha. @param {{ audio: string, start: number }} song @param {Entry[]} clips
-   * @param {{ file: string, audio: boolean, picture: number, trim: import('./trim.mjs').Trim | null }[]} facts @param {CreateJob['run']} run
+   * som continua dando lugar à trilha, e também o vídeo que a pessoa escolheu cobrir. @param {{ audio: string, start: number }} song @param {Entry[]} clips
+   * @param {{ file: string, audio: boolean, picture: number, trim: import('./trim.mjs').Trim | null }[]} facts @param {number[]} covered
+   * @param {CreateJob['run']} run
    */
-  async function ownOver(song, clips, facts, run) {
+  async function ownOver(song, clips, facts, covered, run) {
     let seconds = 0
-    const own = facts.map((f, i) => ({ ...f, at: (seconds += f.picture) - f.picture, mine: f.audio && clips[i].tool === 'photo' })).filter(f => f.mine)
+    const own = facts.map((f, i) => ({ ...f, at: (seconds += f.picture) - f.picture, mine: f.audio && clips[i].tool === 'photo' && !covered.includes(i) })).filter(f => f.mine)
     if (!own.length) return null
     let [done, spent] = [0, 0]
     const hear = async (/** @type {string} */ audio, /** @type {number} */ from, /** @type {number} */ length) => {
@@ -512,11 +513,11 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     'frames:director-film',
     {
       name: 'director.film',
-      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. grain: a light film grain over the whole film (Cinema, Ad and Music video). cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
+      description: 'Make one video out of the shots of a film, in order, with an optional song as the soundtrack. trims: the part of a shot that stays, in seconds of its video. covered: the personal videos that the song plays over, without their sound. grain: a light film grain over the whole film (Cinema, Ad and Music video). cut: edit it (Anime and Short drama) or make its sound (Cinema); without it, the shots are joined as they are.',
       risk: 'create',
       ui: true,
       args: ['...'],
-      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, grain: bool, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
+      input: obj({ film: str(40), title: str(80), clips: list(str(300), MAX_SHOTS), trims: list(obj({ shot: int(0, MAX_SHOTS - 1), from: num(0), to: num(0) }, ['shot', 'from', 'to']), MAX_SHOTS), covered: list(int(0, MAX_SHOTS - 1), MAX_SHOTS), studio: oneOf(STUDIO_KINDS), song: anyObject, grain: bool, cut: obj({ plan: anyObject, calm: bool, sound: oneOf(['best', 'fast', 'simple']), music: bool, take: int(0, 9999), captions: list(obj({ shot: int(0, MAX_SHOTS - 1), text: str(120), png: bytes, words: list(bytes, 40) }, ['shot', 'text', 'png']), 80) }, ['plan']) }, ['film', 'clips']),
     },
     async (input, { job: { run, signal } }) => {
       const clips = (Array.isArray(input?.clips) ? input.clips : []).map((/** @type {unknown} */ f) => filmEntry(f, 'video'))
@@ -555,7 +556,7 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
         const files = clips.map((/** @type {Entry} */ e) => e.file)
         const edit = onWhole(wholeEdit((await measureShots(files, run)).map((f, i) => trimFacts(f, trims[i])), seedOfShots(files)), trims)
         sound = await soundOf({ plan, edit, files, way, take: Number(input.cut.take) || 0, music: input.cut.music !== false, song: song?.audio, songFrom: song?.start ?? 0 }, run)
-      } else if (song && !song.voices && kind !== 'clip') sound = await ownOver(song, clips, facts, run)
+      } else if (song && !song.voices && kind !== 'clip') sound = await ownOver(song, clips, facts, input.covered ?? [], run)
       if (signal.aborted) throw new Error(tr('Generation canceled.'))
       const track = sound && trackFile(sound.pcm)
       const graph = joinPrompt(mixed ? fitClips(facts) : facts.map((/** @type {{ file: string, trim: import('./trim.mjs').Trim | null }} */ f) => (f.trim ? { file: f.file, trim: f.trim } : f.file)), sound && track ? { audio: track, start: 0, seconds: sound.pcm.channels[0].length / sound.pcm.rate, voices: false } : song)

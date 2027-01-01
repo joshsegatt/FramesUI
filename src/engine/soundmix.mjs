@@ -297,29 +297,47 @@ export function mixdown(parts, seconds, { lufs = -14, fade = 0.5, breaths = [] }
 const [BELOW, DOWN, BACK] = [16, 0.3, 0.6]
 /** A voz gravada baixo sobe até ficar a NEAR dB da trilha no resto do filme, no máximo LIFT: senão ela seria um buraco entre dois trechos altos. */
 const [NEAR, LIFT] = [6, 8]
+/** Abaixo disto (LUFS) não há fala: é o chiado do microfone numa sala quieta, que apagaria a música e ainda subiria. */
+const QUIET = -50
+/** Entre dois vídeos mais perto que isto, em segundos, a música fica embaixo: subir e descer logo soa como um soluço. */
+const CLOSE = 1.5
+/** Como a música mais curta que o filme termina, em segundos. */
+const ENDS = 0.6
 /**
  * A trilha num filme com vídeos da pessoa: toca como é, desce para baixo da voz enquanto cada um deles aparece e volta depois. Vídeo sem
- * som não mexe nela. @param {Pcm} song @param {{ pcm: Pcm, from?: number, at: number, seconds: number }[]} voices from e seconds: o pedaço do vídeo que está no filme
+ * nada que se ouça não mexe nela. @param {Pcm} song @param {{ pcm: Pcm, from?: number, at: number, seconds: number }[]} voices from e seconds: o pedaço do vídeo que está no filme
  * @param {number} seconds o filme @returns {Pcm}
  */
 export function songUnder(song, voices, seconds) {
   const total = Math.round(seconds * RATE)
   const music = stereo(song).channels.map(x => x.subarray(0, total))
   const level = loudness({ rate: RATE, channels: music })
+  const ends = Math.min(music[0].length, Math.round(ENDS * RATE))
+  if (music[0].length < total) for (const [c, x] of music.entries()) music[c] = x.map((v, i) => v * Math.min(1, (x.length - i) / ends))
   const fall = new Float32Array(total)
+  /** @type {{ at: number, end: number, by: number }[]} */
+  const falls = []
   const said = [new Float32Array(total), new Float32Array(total)]
   for (const v of voices) {
     const at = Math.round(v.at * RATE)
     const lanes = stereo(v.pcm).channels.map(x => x.subarray(Math.round((v.from ?? 0) * RATE), Math.round(((v.from ?? 0) + v.seconds) * RATE)))
     const loud = loudness({ rate: RATE, channels: lanes })
-    if (!Number.isFinite(loud)) continue
+    if (!(loud > QUIET)) continue
     const up = Number.isFinite(level) ? Math.min(LIFT, Math.max(0, level - NEAR - loud)) : 0
     // Uma ponta curta, para a emenda não estalar.
     const n = lanes[0].length
     for (let c = 0; c < 2; c++) for (let i = 0; i < n && at + i < total; i++) said[c][at + i] += lanes[c][i] * amp(up) * Math.min(1, i / 200, (n - i) / 200)
-    const by = Number.isFinite(level) ? Math.min(0, loud + up - BELOW - level) : 0
     const end = at + Math.round(v.seconds * RATE)
+    // A música deste trecho, e não a do filme inteiro: numa virada ela cobriria a voz, e numa parte calma sumiria à toa.
+    const here = loudness({ rate: RATE, channels: music.map(x => x.subarray(at, end)) })
+    const by = Number.isFinite(level) ? Math.min(0, loud + up - BELOW - (Number.isFinite(here) ? here : level)) : 0
+    falls.push({ at, end, by })
     for (let i = Math.max(0, at - DOWN * RATE); i < Math.min(total, end + BACK * RATE); i++) fall[i] = Math.min(fall[i], by * Math.min(1, Math.max(0, i < at ? 1 - (at - i) / (DOWN * RATE) : i < end ? 1 : 1 - (i - end) / (BACK * RATE))))
+  }
+  falls.sort((a, b) => a.at - b.at)
+  for (const [k, b] of falls.entries()) {
+    const a = falls[k - 1]
+    if (a && b.at - a.end < CLOSE * RATE) for (let i = a.end; i < Math.min(total, b.at); i++) fall[i] = Math.min(fall[i], a.by + ((b.by - a.by) * (i - a.end)) / (b.at - a.end))
   }
   const mix = said.map((x, c) => x.map((v, i) => v + (music[c][i] ?? 0) * amp(fall[i])))
   return { rate: RATE, channels: limit(mix, amp(-1)) }

@@ -2640,5 +2640,7 @@
   "A paid video is still being requested. If you close now, it may be charged without reaching you.": "Um vídeo pago ainda está sendo pedido. Se fechar agora, ele pode ser cobrado sem chegar até você.",
   "Sending the request: keep FramesUI open until it is accepted.": "Enviando o pedido: deixe o FramesUI aberto até ele ser aceito.",
   "The photo of the product goes along too.": "A foto do produto vai junto.",
-  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Aceito, mas ainda não foi possível gravar neste computador: deixe o FramesUI aberto."
+  "Accepted, but it could not be saved on this computer yet: keep FramesUI open.": "Aceito, mas ainda não foi possível gravar neste computador: deixe o FramesUI aberto.",
+  "Lower the song for the sound of this video": "Baixar a música para o som deste vídeo",
+  "When off, the song plays over this shot and the sound of the video stays out. Good when it only has wind or street noise.": "Desligado, a música toca por cima deste plano e o som do vídeo fica de fora. Bom quando só há vento ou barulho de rua."
 }

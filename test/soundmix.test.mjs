@@ -157,6 +157,31 @@ test('a trilha desce para baixo da voz do vídeo da pessoa e volta; o vídeo mud
   assert.ok(Math.abs(part(odd, 1000, 5.1, 5.9) - 0.2) < 0.003)
 })
 
+test('a trilha e os vídeos da pessoa: sala quieta, virada da música, dois vídeos perto e música curta', () => {
+  const song = pcm(16, tone(300, 0.3))
+  const clean = songUnder(song, [], 16)
+  const noise = (/** @type {number} */ level) => pcm(4, t => (((Math.sin(t * 12.9898e3) * 43758.5453) % 1) * 2) * level)
+  // O chiado do microfone numa sala quieta não é fala: a música segue, e ele não sobe.
+  assert.ok(loudness(noise(0.001)) < -50 && loudness(noise(0.001)) > -70)
+  assert.deepEqual(songUnder(song, [{ pcm: noise(0.001), at: 4, seconds: 4 }], 16), clean)
+  const voice = pcm(4, tone(1000, 0.1))
+  const level = (/** @type {any} */ p, /** @type {number} */ a, /** @type {number} */ b) => loudness({ rate: RATE, channels: p.channels.map((/** @type {Float32Array} */ x) => x.subarray(a * RATE, b * RATE)) })
+  /** Só a música da mistura: a voz é tirada, que aqui não sobe. @param {any} p @param {number[]} starts */
+  const left = (p, ...starts) => ({ rate: RATE, channels: p.channels.map((/** @type {Float32Array} */ x) => x.map((v, i) => v - starts.reduce((n, at) => n + (i >= at * RATE && i < (at + 4) * RATE ? voice.channels[0][i - at * RATE] * Math.min(1, (i - at * RATE) / 200, ((at + 4) * RATE - i) / 200) : 0), 0))) })
+  // A música cresce só durante a fala: continua 16 dB abaixo dela.
+  const grows = pcm(16, t => tone(300, t > 4 && t < 8 ? 0.3 : 0.05)(t))
+  const under = left(songUnder(grows, [{ pcm: voice, at: 4, seconds: 4 }], 16), 4)
+  assert.ok(Math.abs(loudness(voice) - level(under, 5, 7) - 16) < 1, `${loudness(voice) - level(under, 5, 7)} dB`)
+  // Um segundo entre dois vídeos: ela não sobe para descer logo; com três, sobe.
+  const soft = pcm(16, tone(300, 0.1))
+  const near = envelope(left(songUnder(soft, [{ pcm: voice, at: 2, seconds: 4 }, { pcm: voice, at: 7, seconds: 4 }], 16), 2, 7), 0.05)
+  const far = envelope(left(songUnder(soft, [{ pcm: voice, at: 2, seconds: 4 }, { pcm: voice, at: 9, seconds: 4 }], 16), 2, 9), 0.05)
+  assert.ok(Math.max(...near.slice(122, 138)) < near[80] * 1.3 && far[150] > far[80] * 3)
+  // A que acaba antes do filme some aos poucos.
+  const short = envelope(songUnder(pcm(6, tone(300, 0.3)), [{ pcm: voice, at: 8, seconds: 4 }], 16), 0.05)
+  assert.ok(short[119] < short[60] * 0.1 && Math.abs(short[100] - short[60]) < short[60] * 0.05)
+})
+
 test('o som 5.1, que o motor grava intercalado em dois canais, volta ao tempo e ao tom certos', () => {
   const [n, seconds] = [6, 2]
   /** Cada canal com o seu tom; a voz no do meio. @type {number[]} */

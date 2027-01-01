@@ -197,6 +197,17 @@ try {
     const read = mixed.asks.filter(g => nodes(g).includes('PreviewAudio')).map(g => [g.song.inputs.audio, g.part.inputs.start_index])
     fail(JSON.stringify(read) === JSON.stringify([['trilha.mp3', 5], [`${clip(id, 1)} [output]`, 0]]), `${id}: o que foi lido para a trilha: ${JSON.stringify(read)}`)
     fail(/^frames_som_.*\.wav$/.test(mixed.song) && mixed.cut.start_index === 0 && mixed.e.sound === undefined, `${id}: a trilha do filme: ${mixed.song}`)
+    // Só barulho no vídeo: a pessoa manda a trilha por cima dele, e ela volta a ser a de sempre.
+    await js(`document.querySelectorAll('.desk-card')[1].click()`)
+    await click('[aria-controls="desk-crew"]')
+    await waitFor('baixar a música', `document.querySelector('[data-gives-way] input')?.checked === true`, 10)
+    await js(`document.querySelector('[data-gives-way]').scrollIntoView({ block: 'center' })`)
+    if (id === 'meu') await app.shot('217-baixar-a-musica')
+    await click('[data-gives-way] input')
+    await panel('[data-grain]')
+    fail(await js(`![...document.querySelectorAll('.desk-panel *')].some(e => /baixinha por baixo das vozes/.test(e.title + e.innerText))`), `${id}: com o vídeo coberto, a tela ainda diz que a trilha toca baixa.`)
+    const over = await assemble()
+    fail(over.song === 'trilha.mp3' && !over.asks.some(g => nodes(g).includes('PreviewAudio')), `${id}: com o vídeo coberto, a trilha foi ${over.song}`)
   }
 
   // Os 8 idiomas, com o painel ao lado e na janela mínima.
