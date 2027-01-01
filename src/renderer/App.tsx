@@ -71,9 +71,8 @@ const SAMPLER_NAMES: Record<string, string> = {
   fast: msg('Fast'),
 }
 
-// Mensagem do motor quando o usuário cancela (client.mjs).
+// As mensagens de quando o usuário cancela: a do motor (client.mjs) e a do download.
 const CANCELED = msg('Generation canceled.')
-/** Estas páginas dizem elas mesmas qual download parou. */
 const STOPPED = msg('Download canceled. Click Download to continue where it stopped.')
 /** A página que já diz sempre o download que falhou; o editor de nós guarda o dele para quando a pessoa voltar. */
 const tellsDownload = (view: View, name: string) => name === 'flow' || view === 'models' || (view === 'settings' && name.startsWith('text:'))
