@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { CAMERAS, checkPlacePrompt, checkPlaceSystem, clipEndPrompt, DRIFT_NEGATIVE, LOOK_KEYS, LOOKS, readPlaceCheck, restyle, settingText, SIZES } from '../src/engine/director.mjs'
 import { brainGraph } from '../src/engine/agent.mjs'
 import { unsafeScene } from '../src/engine/carousel.mjs'
-import { bestTake, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
+import { keepLost, keepNext, withSong, bestTake, frameOdd, graveShots, settleOrders, verdictOf, withUnseen, clipDue, editKept, frameDue, frameWaits, keepVersion, markShot, pickVersion, reviewOf, versionsOf, withSheet, isStill, sameAction, strayedBefore, castText, checkShotPrompt, describe, keepSaved, readElement, REQUIRED_TRAITS, directorPrompt, directorSystem, dropShot, duplicateShot, editShot, filmSize, frameText, leftToRight, sidesText, joinPrompt, lastFramePrompt, MAX_IN_SHOT, MAX_SHOT, MAX_SHOTS, motionText, moveShot, MAX_TAKES, placeCrop, placeText, readDirector, readFlawsCheck, readShotCheck, stillPrompt, takesOf, withTake } from '../src/engine/director.mjs'
 
 const good = {
   title: 'A Porta',
@@ -723,4 +723,83 @@ test('episódio de 60 s: só no Drama curto, com até 16 planos; os outros pedid
   const raw = (/** @type {number} */ n) => JSON.stringify({ title: 'T', logline: 'L', genre: 'drama', look: look('soft film'), cast: [], places: [{ id: 'p1', name: 'Rua', look: look('a wet street at night') }], shots: Array.from({ length: n }, (_, i) => ({ seconds: 4, size: 'wide', camera: 'static', place: 'p1', cast: [], action: `car number ${i} splashes through the puddle and hits the wall`, beat: 'b', after: 'cut' })) })
   const count = (/** @type {any} */ studio) => /** @type {any} */ (readDirector(raw(20), { studio, seconds: 0 })).plan?.shots.length
   assert.deepEqual([count('drama'), count('cinema')], [16, 8])
+})
+
+/** Um filme com tudo feito. @param {string} studio @param {any[]} shots */
+const made = (studio, ...shots) => /** @type {any} */ ({
+  plan: { studio, look: 'a', cast: [{ id: 'c1' }], places: [{ id: 'p1' }], shots: shots.map(s => ({ seconds: 4, size: 'medium', camera: 'static', place: 'p1', cast: ['c1'], action: 'x', beat: '', after: 'cut', ...s })) },
+  sheets: {},
+  frames: shots.map((_, i) => `${i + 1}.png`),
+  odd: shots.map(() => null),
+  clips: shots.map((_, i) => `${i + 1}.mp4`),
+  film: 'f.mp4',
+})
+/** @param {any} doc @param {number} i @param {string} clip */
+const keeps = (doc, i, clip) => doc.clips[i] === clip || versionsOf(doc, i).some(v => v.clip === clip)
+
+test('tesoura, mover, duplicar e tirar: o vídeo que sai do plano fica guardado nele', () => {
+  const joined = editKept(made('cinema', {}, {}, {}), 0, { after: 'continue' })
+  assert.deepEqual([joined.clips, joined.plan.shots[0].versions], [['1.mp4', null, '3.mp4'], undefined])
+  assert.ok(keeps(editKept(joined, 0, { after: 'cut' }), 1, '2.mp4'))
+  const chain = made('cinema', { after: 'continue' }, {}, {})
+  assert.ok(keeps(keepLost(chain, d => dropShot(d, 1)), 1, '3.mp4'))
+  const moved = keepLost(chain, d => moveShot(d, 1, 2))
+  assert.ok(['2.mp4', '3.mp4'].every(c => moved.clips.some((/** @type {any} */ _, /** @type {number} */ i) => keeps(moved, i, c))))
+  assert.ok(keeps(keepLost(chain, d => duplicateShot(d, 0)), 2, '2.mp4'))
+  const same = made('cinema', {}, {}, {})
+  assert.ok(keepLost(same, d => moveShot(d, 0, 2)).plan.shots.every((/** @type {any} */ s) => !s.versions), 'nada se perdeu, nada a guardar')
+})
+
+test('Clipe: voltar a uma versão de outra duração não deixa boca nenhuma fora da música', () => {
+  let doc = editKept(made('clip', { seconds: 3 }, { sings: true }, {}), 0, { seconds: 5 })
+  assert.deepEqual(doc.clips, [null, null, '3.mp4'])
+  doc = pickVersion({ ...doc, clips: ['1b.mp4', '2b.mp4', '3.mp4'] }, 0, 1)
+  assert.deepEqual(doc.clips, ['1.mp4', null, '3.mp4'])
+  assert.ok(keeps(doc, 1, '2b.mp4'))
+  // O vídeo de antes do cantor é deste trecho: volta inteiro. O feito no outro volta marcado, e continua guardado.
+  const at = (/** @type {any} */ d, /** @type {string} */ clip) => /** @type {any} */ (versionsOf(d, 1).find(v => v.clip === clip)).n
+  const state = (/** @type {any} */ d) => [d.clips[1], reviewOf(d, 1), clipDue(d, 1)]
+  assert.deepEqual(state(pickVersion(doc, 1, at(doc, '2.mp4'))), ['2.mp4', null, false])
+  const off = ['2b.mp4', 'old', true]
+  const wrong = pickVersion(doc, 1, at(doc, '2b.mp4'))
+  assert.deepEqual(state(wrong), off)
+  // Sair dele e voltar não o faz passar por certo, nem tirar uma recusa; só aprovar faz.
+  const away = pickVersion(wrong, 1, at(wrong, '2.mp4'))
+  assert.deepEqual(state(away), ['2.mp4', null, false])
+  assert.deepEqual(state(pickVersion(away, 1, at(away, '2b.mp4'))), off)
+  assert.deepEqual(state(markShot(markShot(wrong, 1, 'no'), 1, null)), off)
+  assert.deepEqual(state(markShot(markShot(wrong, 1, 'ok'), 1, null)), off, 'desfazer a aprovação traz o aviso de volta')
+  assert.deepEqual(state(markShot(markShot(markShot(wrong, 1, 'ok'), 1, 'no'), 1, null)), off)
+  const fine = pickVersion(markShot(wrong, 1, 'ok'), 1, at(wrong, '2.mp4'))
+  assert.deepEqual(state(pickVersion(fine, 1, at(fine, '2b.mp4'))), ['2b.mp4', 'ok', false])
+  // Aprovado fora do trecho dele: no trecho em que foi filmado continua certo, e num terceiro avisa de novo.
+  const at2 = (/** @type {any} */ d, /** @type {number} */ seconds) => {
+    const back = { ...editKept(d, 0, { seconds }), clips: ['1c.mp4', 'x.mp4', '3.mp4'] }
+    return state(pickVersion(back, 1, at(back, '2b.mp4')))
+  }
+  const kept = markShot(wrong, 1, 'ok')
+  assert.deepEqual(at2(kept, 5).slice(0, 1).concat(at2(kept, 5)[2]), ['2b.mp4', false])
+  assert.deepEqual(at2(kept, 4), off)
+  // Guardada por um app que não anotava o trecho: o mesmo, na primeira vez e nas outras.
+  const old = { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((/** @type {any} */ x) => ({ ...x, versions: x.versions?.map((/** @type {any} */ { part: _, ...v }) => v) })) } }
+  const untold = pickVersion(old, 1, at(old, '2b.mp4'))
+  assert.deepEqual(state(untold), off)
+  const gone = pickVersion(untold, 1, at(untold, '2.mp4'))
+  assert.deepEqual(state(pickVersion(gone, 1, at(gone, '2b.mp4'))), off)
+  // Outra música, a versão de antes e a música de volta: o vídeo continua no filme ou entre as versões.
+  const other = { ...doc, song: { audioFile: 'b.mp3', start: 0 } }
+  const sung = keepLost(pickVersion(other, 1, at(other, '2.mp4')), d => withSong(d, { audioFile: 'a.mp3', start: 0 }))
+  assert.ok(keeps(sung, 1, '2.mp4'))
+})
+
+test('Clipe: o vídeo do cantor sai com o aviso dele, e o plano que continua dele fica guardado ao refilmar', () => {
+  const film = { ...made('clip', { seconds: 3 }, { sings: true, after: 'continue' }, {}), odd: [null, 'O vídeo sai do lugar', null] }
+  const longer = editKept(film, 0, { seconds: 5 })
+  assert.deepEqual([longer.clips, longer.odd], [[null, null, '3.mp4'], [null, null, null]])
+  assert.ok(keeps({ ...keepNext(longer, 1), clips: [null, 'novo.mp4', null] }, 2, '3.mp4'))
+  const back = pickVersion({ ...longer, clips: ['1b.mp4', '2b.mp4', '3.mp4'], odd: [null, 'O vídeo sai do lugar', null] }, 0, 1)
+  assert.deepEqual([back.clips[1], back.odd[1]], [null, null])
+  // Outra música: a boca não serve mais, e o vídeo fica guardado.
+  const song = keepLost(film, d => withSong(d, { audioFile: 'b.mp3', start: 0 }))
+  assert.deepEqual([song.clips[1], song.odd[1], keeps(song, 1, '2.mp4')], [null, null, true])
 })

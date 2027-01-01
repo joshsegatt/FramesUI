@@ -1,9 +1,9 @@
 // A revisão de um plano na mesa do Studio: aprovar ou recusar o que saiu, pôr duas versões lado a lado e ver como cada peça foi feita.
 // Tudo que aparece em "Como foi feito" vem da entrada do Histórico; o que ela não tem (custo, seed de modelo pago) não aparece.
 import { useEffect, useState } from 'react'
-import { ArrowsLeftRightIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowsLeftRightIcon, CheckIcon, ClockCounterClockwiseIcon, XIcon } from '@phosphor-icons/react'
 import { CINEMA_LABEL } from '../engine/cinema.mjs'
-import { continues, keepVersion, markShot, pickVersion, reviewOf, takesOf, versionsOf, withTake } from '../engine/director.mjs'
+import { continues, keepNext, keepVersion, markShot, pickVersion, reviewOf, takesOf, versionsOf, withTake } from '../engine/director.mjs'
 import { num, tr } from '../i18n.mjs'
 import { usd } from './cloudkit'
 import type { Entry, FilmDoc } from './frames.d.ts'
@@ -72,8 +72,8 @@ export function HowMade({ history, files }: { history: Entry[]; files: { name: s
   )
 }
 
-/** Outro desenho no lugar do de agora: o vídeo que havia fica guardado como versão. */
-export const putTake = (d: FilmDoc, i: number, t: Take) => withTake(d.clips[i] ? keepVersion(d, i) : d, i, t)
+/** Outro desenho no lugar do de agora: o vídeo que havia fica guardado como versão, e os dos planos que continuam dele também. */
+export const putTake = (d: FilmDoc, i: number, t: Take) => withTake(d.clips[i] ? keepVersion(d, i) : keepNext(d, i), i, t)
 
 /** O que há de um plano para comparar: as versões guardadas e os outros desenhos do quadro de agora. */
 export function othersOf(doc: FilmDoc, i: number, src: Src) {
@@ -89,9 +89,19 @@ export function Review({ doc, i, history, src, change, busy }: { doc: FilmDoc; i
   const [open, setOpen] = useState(false)
   const [with_, setWith] = useState('')
   const [frame, clip] = [doc.frames[i], doc.clips[i]]
-  if (!src(clip) && !src(frame)) return null
-  const state = reviewOf(doc, i)
   const others = othersOf(doc, i, src)
+  // Plano que perdeu o que tinha (a tesoura, outro texto): o de antes está guardado. O que continua do anterior parte do vídeo dele.
+  const last = others.find(o => o.key === `v${doc.plan.shots[i].back}`)
+  if (!src(clip) && !src(frame))
+    return last && !continues(doc.plan, i) ? (
+      <div className="desk-review">
+        <button className="btn small" onClick={() => change(last.use)} disabled={busy} data-back>
+          <ClockCounterClockwiseIcon size={14} />
+          {tr('Bring back the last version')}
+        </button>
+      </div>
+    ) : null
+  const state = reviewOf(doc, i)
   const other = others.find(o => o.key === with_) ?? others.at(-1)
   const pieces = (v: { frame: string | null; clip: string | null }) => [
     { name: tr('Video'), file: v.clip },
@@ -118,7 +128,7 @@ export function Review({ doc, i, history, src, change, busy }: { doc: FilmDoc; i
         )}
       </div>
       {state === 'no' && <small>{tr('The next step makes this shot again, and this version is kept.')}</small>}
-      {state === 'old' && <small>{tr('Out of date: a sheet changed after this shot was made. The next step makes it again; approve it to keep it as it is.')}</small>}
+      {state === 'old' && <small>{tr('Out of date: something this shot uses may have changed after it was made. The next step makes it again; approve it to keep it as it is.')}</small>}
       <HowMade history={history} files={pieces({ frame, clip })} />
       {other && (
         <Picker open={open} onClose={() => setOpen(false)} title={tr('Shot {0}', num(i + 1))} about={tr('The one in the film and another one, side by side. The one you do not use is kept.')} className="studio-compare">

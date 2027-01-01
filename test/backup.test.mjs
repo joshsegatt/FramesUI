@@ -247,6 +247,7 @@ test('filme restaurado onde os nomes já existem: o corte, as marcas e o vídeo 
   const film = { clips: ['Frames_00002_.mp4'], trims: { 'Frames_00002_.mp4': [1, 3] }, marks: { 'Frames_00002_.mp4': 'no' }, own: { 'Frames_00002_.mp4': 5, 'eu.png': 0 } }
   assert.deepEqual(renameIn(film, names), { clips: ['Frames_00002__b1.mp4'], trims: { 'Frames_00002__b1.mp4': [1, 3] }, marks: { 'Frames_00002__b1.mp4': 'no' }, own: { 'Frames_00002__b1.mp4': 5, 'eu.png': 0 } })
   assert.deepEqual(renameIn({ ends: [{ key: '16:9|Frames_00002_.mp4|she falls', file: null }] }, names), { ends: [{ key: '16:9|Frames_00002__b1.mp4|she falls', file: null }] })
+  assert.deepEqual(renameIn({ parts: { 'Frames_00002_.mp4': { part: 'Frames_00002_.mp4|0|4', ok: 'Frames_00002_.mp4|0|6' } } }, names), { parts: { 'Frames_00002__b1.mp4': { part: 'Frames_00002__b1.mp4|0|4', ok: 'Frames_00002__b1.mp4|0|6' } } })
   assert.equal(renameIn({ prompt: 'A|Frames_00002_.mp4|B' }, names).prompt, 'A|Frames_00002_.mp4|B', 'o texto da pessoa não muda')
   // O pedido ao motor diz a pasta depois do nome (Ver nós).
   assert.deepEqual(renameIn({ 1: { inputs: { file: 'Frames_00002_.mp4 [output]', image: 'x.png [input]' } } }, names), { 1: { inputs: { file: 'Frames_00002__b1.mp4 [output]', image: 'x.png [input]' } } })

@@ -267,6 +267,31 @@ try {
   fail(await js(`!!document.querySelector('.desk-steps li:nth-child(3)[data-state=now]')`), 'Com um vídeo recusado, falta filmar.')
   await app.shot('229-tempo-de-filmar')
 
+  // A tesoura guarda o vídeo do plano seguinte, e a lixeira pergunta antes.
+  const levels = () => json(path.join(data, 'films', 'niveis.json'))
+  const second = levels().clips[1]
+  for (const after of ['continue', 'cut']) {
+    await js(`document.querySelector('.desk-link').click()`)
+    await waitFor(`ligação ${after}`, `document.querySelector('.desk-link').dataset.after === '${after}'`, 5)
+  }
+  await sleep(1200)
+  fail(!levels().clips[1] && levels().plan.shots[1].versions.some((/** @type {any} */ v) => v.clip === second), 'A tesoura perdeu o vídeo do plano 2.')
+  await js(`document.querySelectorAll('.desk-card')[1].click()`)
+  await waitFor('a versão guardada', `!!document.querySelector('[data-back]')`, 5)
+  await app.shot('231-trazer-de-volta')
+  await click('[data-back]')
+  await sleep(1200)
+  fail(levels().clips[1] === second, 'Trazer de volta não trouxe o vídeo do plano 2.')
+  await pick(0)
+  const shots = await js(`document.querySelectorAll('.desk-card').length`)
+  const bin = `document.querySelector('.desk-tools button:last-child').click()`
+  await js(bin)
+  await waitFor('pergunta antes de tirar', `!!document.querySelector('dialog[open]')`, 5)
+  await app.shot('230-tirar-plano')
+  await js(`[...document.querySelectorAll('dialog[open] button')].find(b => b.innerText.trim() === 'Cancelar').click()`)
+  await sleep(300)
+  fail((await js(`document.querySelectorAll('.desk-card').length`)) === shots, 'Cancelar tirou o plano.')
+
   // No Drama quem corta é a montagem: ela só usa o pedaço.
   await desk('drama')
   await click('.desk-total')
@@ -276,6 +301,7 @@ try {
   const mine = edit.steps.filter((/** @type {any} */ s) => s.src === 1)
   fail(mine.length && mine.every((/** @type {any} */ s) => s.from >= 1.45) && edit.steps.some((/** @type {any} */ s) => s.src === 0 && s.from < 1), `A montagem do Drama: ${JSON.stringify(edit.steps)}`)
 
+  fail(await js(`[...document.querySelectorAll('.film-files button')].some(b => b.innerText.trim() === 'Mostrar na pasta')`), 'O filme pronto não diz onde está.')
   // Para um editor: a pasta tem o que a linha do tempo aponta, e os cortes somam o filme.
   await js(`document.querySelector('[data-project]').click()`)
   await waitFor('pasta para o editor', `document.querySelector('.film-files small').textContent`, 15)

@@ -398,7 +398,7 @@ export function shootHost({ inputDir, installed, isThere, boot, getEngine, track
     const files = clips.map(e => e.file)
     const measured = await measureShots(files, run)
     // Golpe filmado na câmera do Anime: o quadro do contato se sabe, não se adivinha pelo movimento.
-    const facts = measured.map((f, i) => trimFacts(Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { ...f, contact: Number(clips[i].contact) } : f, trims[i]))
+    const facts = measured.map((f, i) => trimFacts({ ...f, ...(Number.isInteger(clips[i].contact) && Number(clips[i].contact) < f.frames - 1 ? { contact: Number(clips[i].contact) } : {}), ...(clips[i].tool === 'photo' ? { own: true } : {}) }, trims[i]))
     /** @type {{ shot: number, text: string, png: Uint8Array, words?: Uint8Array[] }[]} */
     const captions = input.cut.captions ?? []
     const byWord = captions.length > 0 && captions.every(c => c.words)

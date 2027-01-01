@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clipDue, dropOwn, editKept, editShot, fitClips, moveShot, pickVersion, restyle, versionsOf, withOwn, withSheet, withSong } from '../src/engine/director.mjs'
+import { clipDue, dropOwn, editKept, editShot, fitClips, moveShot, pickVersion, restyle, versionsOf, withOwn, withProduct, withSheet, withSong } from '../src/engine/director.mjs'
 import { MAX_OWN, ownParts, ownPrompt } from '../src/engine/own.mjs'
 import { filmLength, trimOf } from '../src/engine/trim.mjs'
 
@@ -89,4 +89,10 @@ test('o corte no formato do filme fica dentro da imagem, do lado escolhido', () 
 test('com o vídeo da pessoa, os planos mudos ganham silêncio', () => {
   const [a, b] = fitClips([{ file: 'a', width: 1280, height: 704, duration: 3, audio: false }, { file: 'eu', width: 1280, height: 704, duration: 2, audio: true, cloud: true }])
   assert.deepEqual([a.silent, b.silent], [3, undefined])
+})
+
+test('outro produto: no plano que parte da foto da pessoa, é o vídeo que fica velho, e a recusa não vira aprovação', () => {
+  const doc = { ...withOwn(film({}, { product: true }, {}), 1, { frame: 'eu.png' }), clips: ['1.mp4', '2b.mp4', '3.mp4'], marks: { '2b.mp4': 'no' } }
+  const next = withProduct(/** @type {any} */ (doc), { file: 'b.png' })
+  assert.deepEqual([next.marks, clipDue(next, 1)], [{ '2b.mp4': 'old' }, true])
 })

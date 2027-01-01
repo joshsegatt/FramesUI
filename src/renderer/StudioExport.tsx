@@ -1,6 +1,6 @@
 // O que sai junto com o filme pronto: o desenho das legendas, escolhido vendo no quadro do filme, o arquivo de legendas (.srt), a capa e a pasta para um editor.
 import { useEffect, useRef, useState } from 'react'
-import { ArrowsOutSimpleIcon, ClosedCaptioningIcon, FilmStripIcon, ImageIcon } from '@phosphor-icons/react'
+import { ArrowsOutSimpleIcon, ClosedCaptioningIcon, FilmStripIcon, FolderOpenIcon, ImageIcon } from '@phosphor-icons/react'
 import { captionChunks, coverShot, wordsIn } from '../engine/montage.mjs'
 import { msg, num, tr } from '../i18n.mjs'
 import { drawCaption } from './captions'
@@ -134,6 +134,10 @@ export function FilmFiles({ doc, entry, src, onError, onOpen }: { doc: FilmDoc; 
             {tr('Save for a video editor')}
           </button>
         )}
+        <button className="btn small" onClick={() => void window.api.reveal(entry.file).catch(e => onError(message(e)))}>
+          <FolderOpenIcon size={14} />
+          {tr('Show in folder')}
+        </button>
         <button className="btn small" onClick={() => onOpen(entry)} title={tr('Open the film to make it larger, up to 4K')}>
           <ArrowsOutSimpleIcon size={14} />
           {tr('Upscale')}
