@@ -448,7 +448,8 @@ function boot() {
       /** @type {unknown} */
       let failed = err
       // Motor recém-atualizado que não liga: volta para a versão anterior guardada e tenta de novo.
-      if (rollbackEngine(home)) {
+      // O que já ligou nesta abertura fica, mesmo que o disco cheio não tenha deixado anotar.
+      if (!started && rollbackEngine(home)) {
         log('The new engine version did not start; going back to the previous one.')
         try {
           engine = await startSafe()

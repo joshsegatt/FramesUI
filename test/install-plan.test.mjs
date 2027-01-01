@@ -235,6 +235,20 @@ test('o motor que já ligou aqui não é trocado pelo de antes quando uma vez n�
   }
 })
 
+test('a versão nova já pronta, mas sem o Python de base (Windows reinstalado), não entra no lugar da que funciona', () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'frames-nopy-'))
+  const engine = path.join(home, 'engine')
+  try {
+    engineAt(`${engine}.old`, 'v0.40.0')
+    engineAt(`${engine}.next`, ENGINE_TAG)
+    writeFileSync(path.join(`${engine}.next`, '.venv', 'pyvenv.cfg'), `home = ${path.join(home, 'sumiu')}\n`)
+    installPlan(home) // termina a troca parada no meio
+    assert.equal(engineVersion(engine), 'v0.40.0')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('trocar de versão sem internet deixa o motor de antes, e tenta de novo na próxima abertura', async () => {
   const home = mkdtempSync(path.join(os.tmpdir(), 'frames-offline-'))
   const engine = path.join(home, 'engine')
