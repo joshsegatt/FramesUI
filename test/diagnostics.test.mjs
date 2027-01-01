@@ -95,6 +95,8 @@ test('diagnóstico sem o que a pessoa pediu nem os caminhos dela; os da pasta de
   assert.match(out[7], /C:\\Windows\\System32\\nvml\.dll, C:\\Program Files\\NVIDIA\\smi\.exe, ~\\AppData\\Local\\uv\\x\.whl$/)
   assert.equal(out[8], log[8])
   assert.match(out[10], /scandir '<path>' again$/)
+  assert.equal(redact("open 'C:\\Users\\Maria Silva\\Pictures\\Fotos da Ana Paula'", homedir, 'E:\\Frames'), "open '<path>'")
+  assert.equal(redact("open 'C:\\Users\\Maria Silva\\AppData\\Local\\uv\\x.whl'", homedir, 'E:\\Frames'), "open '~\\AppData\\Local\\uv\\x.whl'")
   assert.match(out[11], /frames:director-plan: This film will not be made: …$/)
   // A pasta de dados dentro da pasta da pessoa fica, sem o nome dela.
   assert.equal(redact('erro em C:\\Users\\Maria Silva\\Frames\\data\\x.json', homedir, 'C:\\Users\\Maria Silva\\Frames'), 'erro em ~\\Frames\\data\\x.json')
