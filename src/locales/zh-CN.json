@@ -491,6 +491,7 @@
   "Goes up by one on every run. Click to keep this one.": "每次运行加一。点击可固定此值。",
   "Goes down by one on every run. Click to keep this one.": "每次运行减一。点击可固定此值。",
   "Search in {0}": "在 {0} 中搜索",
+  "Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "你的图片、模型和引擎原来在 {0}，但这个文件夹现在不在那里。如果它在未连接的硬盘上，请连接后重试。如果它不会再回来，FramesUI 可以在另一个硬盘上重新开始。",
   "Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "你的图片、模型和引擎都在 {0}，但驱动器 {1} 没有连接。请连接后重试。如果它不会再回来，FramesUI 可以在另一个驱动器上重新开始。",
   "{0} options": {
     "other": "{0} 个选项"

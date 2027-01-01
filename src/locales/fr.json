@@ -491,6 +491,7 @@
   "Goes up by one on every run. Click to keep this one.": "Augmente de un à chaque exécution. Cliquez pour garder celui-ci.",
   "Goes down by one on every run. Click to keep this one.": "Diminue de un à chaque exécution. Cliquez pour garder celui-ci.",
   "Search in {0}": "Rechercher dans {0}",
+  "Your images, models and engine were in {0}, and that folder is not there now. If it is on a drive that is not connected, connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Vos images, vos modèles et le moteur étaient dans {0}, et ce dossier n’y est plus. S’il est sur un disque qui n’est pas connecté, connectez-le et réessayez. S’il a disparu pour de bon, FramesUI peut recommencer sur un autre disque.",
   "Your images, models and engine are in {0}, and drive {1} is not connected. Connect it and try again. If it is gone for good, FramesUI can start over on another drive.": "Vos images, les modèles et le moteur sont dans {0}, et le lecteur {1} n’est pas connecté. Connectez-le et réessayez. S’il ne reviendra pas, FramesUI peut repartir de zéro sur un autre lecteur.",
   "{0} options": {
     "one": "{0} option",

@@ -48,26 +48,29 @@ const history = (/** @type {{ root: string }} */ d, name = 'Frames') => [d.root,
 test('um pendrive com uma Frames não vira a casa do app, nem num PC novo nem no de quem já usa', () => {
   const now = () => [drive(C), drive(E, false)]
   const first = chooseHome('', now, { user: 'Ana', exists: disk(history(E), [E.root, 'Frames', 'data']) })
-  assert.deepEqual(first, { home: home(C), lockedOut: '', removable: home(E), note: false })
+  assert.deepEqual(first, { home: home(C), lockedOut: '', removable: home(E), missing: '', note: false })
   assert.deepEqual(folderProblems({ ...first, connected: true }).map(p => p.kind), ['folder'], 'a pessoa fica sabendo da pasta que ficou de fora')
   const used = chooseHome('', now, { user: 'Ana', exists: disk(history(C), history(E), [E.root, 'Frames', 'data']) })
   assert.equal(used.home, home(C))
 })
 
-test('a pasta anotada vale sem procurar; com o disco desligado, continua sendo ela; apagada, procura de novo', () => {
+test('a pasta anotada vale sem procurar; com o disco desligado, continua sendo ela; sumida com a letra no lugar, outra serve sem esquecer esta', () => {
   const never = () => assert.fail('não era para procurar')
   assert.equal(chooseHome(home(D), never, { user: 'Ana', exists: disk([D.root, 'Frames']) }).home, home(D))
   const gone = chooseHome(home(D), never, { user: 'Ana', exists: disk() })
   assert.equal(gone.home, home(D), 'sem o disco, uma pasta vazia noutro lugar faria o histórico sumir')
   assert.deepEqual(folderProblems({ ...gone, connected: false }).map(p => p.kind), ['drive'])
-  assert.equal(chooseHome(home(D), () => [drive(C), drive(D)], { user: 'Ana', exists: disk([D.root], history(C)) }).home, home(C))
+  // O disco externo saiu e um pendrive pegou a letra dele (ou a pessoa apagou a pasta): pergunta, e a anotação fica para quando ele voltar.
+  const other = chooseHome(home(D), () => [drive(C), drive(D, false)], { user: 'Ana', exists: disk([D.root], history(C)) })
+  assert.deepEqual([other.home, other.missing, other.note], [home(C), home(D), false])
+  assert.match(folderProblems({ ...other, connected: true })[0].text, /D:/)
   assert.equal(chooseHome('lixo', () => [drive(C)], { user: 'Ana', exists: disk() }).home, home(C))
 })
 
 test('a Frames de outra conta do Windows: uma pasta própria, e a pergunta se ela é da pessoa', () => {
   const locked = (/** @type {string} */ dir) => dir === home(D)
   const first = chooseHome('', () => [drive(C), drive(D)], { user: 'Ana', exists: disk([D.root, 'Frames']), locked })
-  assert.deepEqual(first, { home: path.join(D.root, 'Frames-Ana'), lockedOut: home(D), removable: '', note: false })
+  assert.deepEqual(first, { home: path.join(D.root, 'Frames-Ana'), lockedOut: home(D), removable: '', missing: '', note: false })
   assert.deepEqual(folderProblems({ ...first, connected: true }).map(p => p.kind), ['locked'])
   // Fechou sem responder (a pasta nova já tem o registro): pergunta de novo. Instalou nela: fica anotada.
   const mine = [D.root, 'Frames-Ana']

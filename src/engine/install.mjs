@@ -402,11 +402,21 @@ export function engineVersion(dir, kind = engineKind()) {
   return m ? `v${m[1]}` : null
 }
 
-/** Pronto quando o Python dele está no lugar (um antivírus pode tirar) e o marcador E o código do motor batem com a versão pedida. @param {string} home @param {EngineKind} [kind] */
+/**
+ * O Python do motor está no lugar (um antivírus pode tirar), e também o de base, que ele só aponta: esse mora na pasta do usuário, no C:,
+ * e some quando o Windows é reinstalado com os dados em outro disco. @param {string} python
+ */
+function pythonThere(python) {
+  const file = path.join(path.dirname(path.dirname(python)), 'pyvenv.cfg')
+  const base = existsSync(file) && /^home\s*=\s*(.+?)\s*$/m.exec(readFileSync(file, 'utf8'))?.[1]
+  return existsSync(python) && (!base || existsSync(base))
+}
+
+/** Pronto quando o Python dele está no lugar e o marcador E o código do motor batem com a versão pedida. @param {string} home @param {EngineKind} [kind] */
 export const isInstalled = (home, kind = engineKind(process.env, home)) => {
   const { engine, python, marker } = enginePaths(home, kind)
   const { tag } = ENGINES[kind]
-  return existsSync(python) && existsSync(marker) && readFileSync(marker, 'utf8') === tag && engineVersion(engine, kind) === tag
+  return pythonThere(python) && existsSync(marker) && readFileSync(marker, 'utf8') === tag && engineVersion(engine, kind) === tag
 }
 
 /** Versão que já foi tentada e não ligou neste PC (gravada ao voltar para a anterior). @param {string} engine */
@@ -420,14 +430,13 @@ const failedFile = engine => `${engine}.failed-version`
 export function installPlan(home, kind = engineKind(process.env, home)) {
   finishSwap(home, kind)
   if (isInstalled(home, kind)) return 'ready'
-  const { engine, marker } = enginePaths(home, kind)
+  const { engine, python } = enginePaths(home, kind)
   const { tag } = ENGINES[kind]
   const current = engineVersion(engine, kind)
   if (!current) return 'fresh'
   if (current === tag) return 'resume'
   const failed = existsSync(failedFile(engine)) && readFileSync(failedFile(engine), 'utf8') === tag
-  const ok = existsSync(marker) && readFileSync(marker, 'utf8') === current
-  return failed && ok ? 'held' : 'upgrade'
+  return failed && isWhole(home, kind) && pythonThere(python) ? 'held' : 'upgrade'
 }
 
 /**
@@ -475,14 +484,29 @@ function stagedReady(engine, kind) {
   return existsSync(marker) && readFileSync(marker, 'utf8') === ENGINES[kind].tag && engineVersion(next, kind) === ENGINES[kind].tag
 }
 
+/** O motor ligou nesta versão: daqui em diante ela funciona aqui. @param {string} home @param {EngineKind} [kind] */
+export function markStarted(home, kind = engineKind(process.env, home)) {
+  const { engine } = enginePaths(home, kind)
+  const version = engineVersion(engine, kind)
+  if (version && !hasStarted(home, kind)) writeFileSync(path.join(engine, '.frames-started'), version)
+}
+
+/** Esta versão já ligou neste PC, nesta abertura ou noutra. @param {string} home @param {EngineKind} [kind] */
+export function hasStarted(home, kind = engineKind(process.env, home)) {
+  const { engine } = enginePaths(home, kind)
+  const file = path.join(engine, '.frames-started')
+  return existsSync(file) && readFileSync(file, 'utf8') === engineVersion(engine, kind)
+}
+
 /**
- * Volta para a versão anterior (quando a nova não liga). Devolve true se havia para onde voltar.
+ * Volta para a versão anterior (quando a nova não liga). Devolve true se havia para onde voltar. A que já ligou aqui fica: o que a parou é
+ * de agora (o driver, a memória, uma pasta de modelos), e trocá-la apagaria um motor bom e prenderia o de antes até a próxima versão.
  * @param {string} home @param {EngineKind} [kind]
  */
 export function rollbackEngine(home, kind = engineKind(process.env, home)) {
   const { engine } = enginePaths(home, kind)
   const old = `${engine}.old`
-  if (!existsSync(path.join(old, 'main.py'))) return false
+  if (hasStarted(home, kind) || !existsSync(path.join(old, 'main.py'))) return false
   const failed = `${engine}.failed`
   const bad = engineVersion(engine, kind)
   rmSync(failed, { recursive: true, force: true })
@@ -574,9 +598,9 @@ export const enginePackage = ({ repo, commit }, platform = process.platform) => 
 /**
  * Código do motor em <engine>: git clone, ou o zip da mesma versão quando não há git.
  * @param {string} home @param {string} engine @param {(line: string) => void} log
- * @param {{ preferDownload?: boolean, kind?: EngineKind, onPart?: (part: number, detail?: string) => void }} [opts]
+ * @param {{ preferDownload?: boolean, kind?: EngineKind, giveUp?: number, onPart?: (part: number, detail?: string) => void }} [opts]
  */
-export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home), onPart = () => {} } = {}) {
+export async function fetchEngine(home, engine, log, { preferDownload = false, kind = engineKind(process.env, home), giveUp, onPart = () => {} } = {}) {
   const source = ENGINES[kind]
   const tmp = path.join(home, `${source.dir}.tmp`)
   rmSync(tmp, { recursive: true, force: true })
@@ -594,6 +618,7 @@ export async function fetchEngine(home, engine, log, { preferDownload = false, k
   mkdirSync(tmp, { recursive: true })
   // O GitHub monta o pacote na hora e nem sempre diz o tamanho: aí só os MB que já vieram.
   await fetchTo(enginePackage(source), zip, log, {
+    giveUp,
     onProgress: p => onPart(p.total ? (p.received / p.total) * 0.9 : 0, p.total ? sizes(p.received, p.total) : tr('{0} MB', num(p.received / 2 ** 20))),
   })
   await run(tar(), ['-xf', zip, '-C', tmp], { log })
@@ -651,7 +676,7 @@ export async function install({ home = framesHome(), log = console.log, step = /
   const plan = installPlan(home, kind)
   if (plan === 'ready') return log(`${name} ${tag} already installed in ${home}`)
   if (plan === 'held') return log(`${name} ${tag} did not start on this computer; staying on ${engineVersion(enginePaths(home, kind).engine, kind)}.`)
-  const { engine } = enginePaths(home, kind)
+  const { engine, python } = enginePaths(home, kind)
   mkdirSync(home, { recursive: true })
   const pace = pacer(step)
   // Troca de versão: a nova é preparada à parte; a atual segue funcionando até a nova estar completa.
@@ -661,15 +686,24 @@ export async function install({ home = framesHome(), log = console.log, step = /
     log(`Updating ${name} from ${engineVersion(engine, kind)} to ${tag}`)
     rmSync(target, { recursive: true, force: true })
   }
-  if (halfCloned(target, kind)) rmSync(target, { recursive: true, force: true })
-  if (!existsSync(path.join(target, 'main.py'))) {
-    if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
-    const label = tr('Downloading the engine')
-    pace(1, label)
-    await fetchEngine(home, target, log, { kind, preferDownload, onPart: (part, detail) => pace(1, label, part, detail) })
+  // Com um motor que funciona, um minuto sem internet basta para ficar nele; sem nenhum, vale esperar.
+  const giveUp = plan === 'upgrade' ? 60_000 : undefined
+  try {
+    if (halfCloned(target, kind)) rmSync(target, { recursive: true, force: true })
+    if (!existsSync(path.join(target, 'main.py'))) {
+      if (existsSync(target)) throw new Error(tr('The folder {0} exists but is incomplete. Delete it and try again.', target))
+      const label = tr('Downloading the engine')
+      pace(1, label)
+      await fetchEngine(home, target, log, { kind, preferDownload, giveUp, onPart: (part, detail) => pace(1, label, part, detail) })
+    }
+    if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
+    if (!staged) await setup(home, target, log, pace, kind, giveUp)
+  } catch (err) {
+    // Trocando de versão sem internet ou sem espaço: a de antes continua servindo, e uma próxima abertura tenta de novo.
+    if (plan !== 'upgrade' || !isWhole(home, kind) || !pythonThere(python)) throw err
+    rmSync(target, { recursive: true, force: true }) // o pedaço que veio ocupa GB; o que já baixou continua no cache
+    return log(`${name} ${tag} could not be installed; staying on ${engineVersion(engine, kind)} for now. ${err instanceof Error ? err.message : err}`)
   }
-  if (engineVersion(target, kind) !== tag) throw new Error(tr('The downloaded code is version {0}, not {1}.', engineVersion(target, kind), tag))
-  if (!staged) await setup(home, target, log, pace, kind)
   if (plan === 'upgrade') {
     try {
       activateStaged(home, kind)
@@ -694,9 +728,9 @@ export const wheelSha = (lock, url) => lock.split('\n').find(l => l.includes(`ur
  * Baixa para dir os pacotes grandes que o uv precisaria (o PyTorch tem 2 GB): o uv usa uma conexão por pacote e recomeça do zero
  * quando ela cai; o fetchFile usa várias e continua de onde parou. Devolve se há o que usar em dir.
  * @param {string} uv @param {string[]} where @param {string[]} want pedido do PyTorch (torchArgs) @param {string} dir
- * @param {{ log: (line: string) => void, env: NodeJS.ProcessEnv, onProgress: (p: { received: number, total: number }) => void }} opts
+ * @param {{ log: (line: string) => void, env: NodeJS.ProcessEnv, giveUp?: number, onProgress: (p: { received: number, total: number }) => void }} opts
  */
-export async function fetchWheels(uv, where, want, dir, { log, env, onProgress }) {
+export async function fetchWheels(uv, where, want, dir, { log, env, giveUp, onProgress }) {
   /** @param {string[]} args @returns {Promise<string | null>} a saída, ou null se o comando falhou */
   const ask = args =>
     new Promise(resolve => execFile(uv, args, { env, windowsHide: true, maxBuffer: 2 ** 26 }, (err, out, notes) => resolve(err ? null : out + notes)))
@@ -720,7 +754,7 @@ export async function fetchWheels(uv, where, want, dir, { log, env, onProgress }
   for (const { url, size } of files) {
     const dest = path.join(dir, decodeURIComponent(path.basename(new URL(url).pathname)))
     log(`Downloading ${url}`)
-    if (!existsSync(dest)) await fetchFile(url, dest, { sha256: wheelSha(lock, url), onProgress: p => onProgress({ received: before + p.received, total }) })
+    if (!existsSync(dest)) await fetchFile(url, dest, { sha256: wheelSha(lock, url), giveUp, onProgress: p => onProgress({ received: before + p.received, total }) })
     before += size
   }
   return files.length > 0
@@ -787,9 +821,9 @@ export function watchDisk(cache, total, report, every = 1000) {
 
 /**
  * Python, PyTorch da placa e bibliotecas do motor dentro de <dir>, e o marcador da versão no fim.
- * @param {string} home @param {string} dir @param {(line: string) => void} log @param {ReturnType<typeof pacer>} pace @param {EngineKind} kind
+ * @param {string} home @param {string} dir @param {(line: string) => void} log @param {ReturnType<typeof pacer>} pace @param {EngineKind} kind @param {number} [giveUp]
  */
-async function setup(home, dir, log, pace, kind) {
+async function setup(home, dir, log, pace, kind, giveUp) {
   const python = path.join(dir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
   // Cache do uv no mesmo disco do motor: não enche o C: e permite hardlink.
   // Internet lenta: o padrão do uv desiste de uma conexão em 30 s e tenta 3 vezes.
@@ -815,7 +849,7 @@ async function setup(home, dir, log, pace, kind) {
   const meter = speedometer(p => p.total && pace(4, label, (p.received / p.total) * NET, sizes(p.received, p.total) + paceText(p), halted(p)))
   let local
   try {
-    local = await fetchWheels(uv, ['--python', python], torch, wheels, { log, env, onProgress: meter.onProgress })
+    local = await fetchWheels(uv, ['--python', python], torch, wheels, { log, env, giveUp, onProgress: meter.onProgress })
   } finally {
     meter.stop()
   }
