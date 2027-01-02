@@ -83,7 +83,7 @@ The person stays, with the same clothes, movement and sound, and what is around 
 It uses the first 73 frames: about 3 seconds of most videos. On an RTX 5070 Ti it takes about 5 minutes. The light on the person stays too, so a place at the same time of day fits best.
 
 ::: warning Only with their permission
-Use photos and videos of adults who agreed to it. Before either change, a model on your computer looks at the photo, the video and the text. FramesUI refuses when someone may be under 18, and when the scene is nude or sexual.
+Use photos and videos of adults who agreed to it. Before either change, a model on your computer looks at the video and the text, and at the photo when you put another person in. FramesUI refuses when someone may be under 18, and when the scene is nude or sexual.
 :::
 
 ## Compare with your video

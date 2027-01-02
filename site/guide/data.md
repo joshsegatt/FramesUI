@@ -24,7 +24,7 @@ Besides the History, every result goes to a folder of yours, organized:
 - **Save every result automatically** is on by default. Turn it off to keep only what you choose: then each result has a **Save** button. A saved result shows **Saved** next to its details (click it to see the file in its folder).
 - **One folder per month** can be turned off, to keep each type in a single folder.
 - Results from before go to the folder at once with **Save the N results from before**.
-- A saved result is a copy, so it takes space of its own. The copy has no prompt or nodes inside, so you can share it; the one in the History keeps them. Its name still starts with the first words of what you asked: rename it if you do not want that seen.
+- A saved result is a copy, so it takes space of its own. The exception is a video with no prompt inside, on the same disk as FramesUI. The copy has no prompt or nodes inside, so you can share it; the one in the History keeps them. Its name still starts with the first words of what you asked: rename it if you do not want that seen.
 - To take the prompt and the nodes along, turn on **Keep the prompt and the nodes inside the copies**. With it on, videos on the same disk as FramesUI take no extra space.
 - Deleting a result from the History does not delete it from your folder: that file is yours. When you delete several at once, you can choose to delete the copies too.
 - A [batch](./batch) saves its results to `Batches`, inside the same folder.
