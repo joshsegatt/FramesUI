@@ -4,7 +4,7 @@ description: Generate your first video in FramesUI, from text or from an image, 
 
 # Your first video
 
-Open the **Video** tab, describe the scene and the movement, and click **Generate**. A video takes minutes instead of seconds, so start small.
+Open the **Video** tab, describe the scene and the movement, and click **Generate video**. A video takes minutes instead of seconds, so start small.
 
 ![The Video tab with a generated video](/media/en/video.jpg)
 
@@ -29,7 +29,7 @@ The 3-second draft above took 91 seconds on an RX 9070.
 This is the best way to control how the video looks: make the picture first, then give it movement.
 
 1. Generate an image you like in the **Image** tab.
-2. In the **Video** tab, click **Choose image** under **First frame**. You can also drag a photo in, or paste it.
+2. Under the image, click **Animate**. The **Video** tab opens with it as the first frame. For a photo of yours, click **First frame** in the text field, drag it in or paste it.
 3. Describe only the movement.
 
 <Clip src="/media/seda.mp4" poster="/media/seda.jpg" label="Image made with Z-Image, movement made with LTX 2.3." />

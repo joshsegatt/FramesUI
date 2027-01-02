@@ -14,12 +14,12 @@ The Studio page opens with scenes made in FramesUI playing in a fan at the top, 
 ## How to do it
 
 1. Click **Studio** at the top. You can write the idea in the bar right there, or click a studio card for its page, which has the same bar and what only that studio asks for.
-2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10, 15, 20 or 30 seconds; a **Short drama** also goes to 60) under the idea, the **Pace** beside them (**Calm** has fewer, longer shots; **Fast** cuts more often; a short drama follows its lines instead), and **Camera and light** and the **Look** above it (see [Looks](#looks) and [Camera and light](#camera-and-light)).
-3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
+2. Write what the film is about, for example *a lone astronaut finds a glowing door in the desert and steps through it*. Pick the **Format** (**Vertical 9:16** for reels, **Horizontal 16:9**) and the **Length** (10 to 30 seconds in **Cinema** and **Anime**, 15 to 60 in **Short drama**, 10 to 20 in **Ad**, 15 to 30 in **Music clip**) under the idea, the **Pace** beside them (**Calm** has fewer, longer shots; **Fast** cuts more often; a short drama follows its lines instead), and **Camera and light** and the **Look** above it (see [Looks](#looks) and [Camera and light](#camera-and-light)).
+3. Click **Write the script**. The film opens on its desk (see [The desk](#the-desk)): the title, the story in one sentence, the characters and places, and the shots as cards in order. Click a shot to change what happens in it, its **Framing**, **Camera** move, **Place**, **Seconds** and who is in it. The settings of a shot are in three tabs: **Scene**, **Camerawork** and **Who films**. **Framing** and **Camera** open a grid where you pick by looking: the same scene in each framing, and a short video of each camera move.
 4. Click **Make the cast** at the top right. Each character gets a sheet with three views (front, three-quarters and side) and each place a picture with nobody in it. Click a character or a place above the shots to see it; if one is not right, change how it looks and click **Redo**. They are the reference of every shot, so this is the moment to get them right.
 5. Click **Make the storyboard**. Each shot gets its first frame, with the cast sheets and the place as references. FramesUI checks each frame against the sheets and the place (see [Checking the shots](#checking-the-shots)). Pick a shot and click **Redo the frame** if you do not like it.
-6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot, and FramesUI checks that the video ends in the same place. **Redo the video** makes one shot again without touching the others.
-7. Click **Assemble the film**. The shots are joined in order into one video, which plays in the panel on the right. **Watch the premiere** shows it big, with its title, like in a theater. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
+6. Click **Film the shots**. Each frame becomes a video with the camera move of its shot, and FramesUI checks that the video ends in the same place. **Redo the video** makes one shot again. If the next shot continues from it, that one has to be filmed again too, because it starts on the last frame of this one. The old videos stay as versions.
+7. Click **Assemble the film**. The shots are joined in order into one video, which plays large in the center. **Watch the premiere** shows it big, with its title, like in a theater. The film, every shot, frame and sheet are in the [History](/guide/data), and the film is saved like any video.
 
 Your films are listed under **Your projects** on the Studio page, with a picture of each one and *Film ready* when it is assembled: open one to continue where you stopped. **← Studio**, above the title, takes you back there. A step that is still running when you leave goes on, and what it makes is in the film when you open it again.
 
@@ -81,10 +81,12 @@ Editing needs Frames Engine 1.2.0 or later. With an older engine the shots are o
 
 ### Captions file and cover
 
-With the film ready, two buttons in the film panel save files next to it, in your results folder and with its name:
+With the film ready, the film panel has these buttons. What they save goes next to the film, in your results folder and with its name:
 
 - **Save captions (.srt)** (Short drama, edited **With cuts**): the words and when each one is said, for YouTube and video editors. It works with **Captions** off too, so the picture stays clean. A film assembled before version 0.31 has to be assembled again first.
 - **Make the cover**: a picture of 1080 × 1920 (or 1920 × 1080) from the storyboard, with the title on it. FramesUI starts from the strongest shot: the blow in a fight, or a close face late in the story. Pick another shot, and change or clear the title. The file carries the "made with AI" mark that Instagram and Facebook read.
+- **Save for a video editor**: a folder with every shot, the finished film and a timeline with the cuts, for Premiere Pro or DaVinci Resolve. Zooms and effects stay only in the finished film.
+- **Show in folder**: opens the folder where the film was saved.
 - **Upscale**: opens the film so you can make it larger, up to 4K. **1440p** there gives the exact size of Shorts, Reels and TV. See [Upscale](/guide/upscale).
 
 ## How a shot ends (Anime)
@@ -105,21 +107,23 @@ The shots of a Cinema film come out silent. When you assemble the film, LTX-2.3 
 |---|---|
 | **Detailed** | The full model. About 7 minutes for 11 seconds of film on an RTX 5070 Ti |
 | **Fast** (the default) | The same idea in 8 steps, with less detail. About 3 minutes for the same film |
-| **None** | No sound is made: only the soundtrack you choose is heard |
+| **None** | No sound is made: you hear the soundtrack you choose, and the sound your own videos and paid shots already have |
 
 **Music** adds a score made for the film, and a soundtrack you choose takes its place. **Try another sound** makes the sound again in a different way; the shots stay the same. It needs the same computer and the same models as the sound of [Anime](#editing): without them, the film has only your soundtrack.
 
-A film with a shot from a [paid model](/guide/paid-models) starts with **None**, because that shot already has its own sound. Detailed and Fast replace it.
+A film with a shot from a [paid model](/guide/paid-models), or with a [video of yours](#a-photo-or-video-of-yours), starts with **None**, because that shot already has its own sound. Detailed and Fast replace it, including your voice.
 
 ## Soundtrack
 
-On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices, and in Cinema and Anime it plays together with the sound made for the film. Changing it only assembles the film again; the shots stay.
+On the desk, click the total in the timeline to open the film panel, then **Soundtrack**: pick a song from the History or an audio file, and where it starts. It covers the whole film. In a short drama it plays low under the voices. In Cinema and Anime it plays together with the sound made for the film. In an ad, or in Cinema with **Sound** on **None**, it plays low under the sound of a video of yours, and takes the place of the sound of paid shots. Changing it only assembles the film again; the shots stay.
+
+FramesUI cannot tell speech from wind or street noise. If a video of yours has only noise, click its shot, open **Who films** and turn off **Lower the song for the sound of this video**: the song plays over it and the sound of the video stays out. A video with almost no sound never lowers the song.
 
 ## Reviewing the shots
 
 Pick a shot on the desk. Under it you can:
 
-- **Approve** or **Reject** it. A mark on the card shows which ones you have reviewed. Nothing is lost when you reject: the button at the top right becomes **Redo 2 shots** and makes only those again, with a new seed. A shot filmed by a paid model still asks for the price first.
+- **Approve** or **Reject** it. A mark on the card shows which ones you have reviewed. Nothing is lost when you reject: the button at the top right says which ones to redo, such as **Redo shots 2 and 4**, and makes only those again, with a new seed. A shot filmed by a paid model still asks for the price first.
 - **Compare** two versions side by side, with their videos, and click **Use this one**. A version is kept when you redo a shot that was already filmed, when you change the text of one that was already made, and when FramesUI films a shot again because its check did not pass: up to six for each shot, and the ones you approved are the last to go. The other drawings of the first frame are there too.
 - Open **How it was made** to see the model, the seed, the time it took, what it cost if it was paid, and the exact text the model received.
 
@@ -131,10 +135,33 @@ When you redo the sheet of a character or a place, the shots that use it are mar
 - **Cast and places** above the shots. Click one to see its sheet and change how it looks. A character also has a [locked profile](#locked-profile).
 - **Shots** as cards on a dotted board, each with its first frame or video (videos play on their own while the board is on screen), framing, seconds and what it means in the story. A warning on a card means a check did not pass.
 - **The line between two shots** is a cut (dashed) or a continuation (solid orange): the next shot starts on the last frame of this one. Click the line to switch. A shot can only continue into one in the same place.
-- **Drag a card** to change the order, or use the arrows in the panel. **Duplicate** copies a shot next to it, and the bin removes it (a film keeps at least 2 shots).
-- **The timeline** at the bottom shows every shot at its real length, and the total. Click the total to see the film and its look.
-- Changing a shot clears its frame and video, and those of the next shot when it continues from it. Moving shots clears the frame of a shot that now continues from another one. The assembled film is cleared on every change, so the film always matches the shots.
+- **Drag a card** to change the order, or use the arrows in the panel. **Duplicate** copies a shot next to it, and the bin removes it with its other versions, asking first when something was already made (the pictures and videos stay in the History). A film keeps at least 2 shots.
+- **The timeline**, under the big picture, shows every shot at its real length, and the total. Click the total to see the film and its look.
+- Changing what a shot shows takes its frame and video out of the film, and those of the next shot when it continues from it. Changing only the camera, the seconds, the line, who films it or how it ends keeps the frame and films the video again, unless the shot continues from the one before: then both are made again. Moving shots takes out the frame and video of a shot that now continues from another one. A photo or video of yours stays.
+- What comes out is kept as a version: click **Compare**, or **Bring back the last version** when the shot is empty. The assembled film is cleared on every change, so the film always matches the shots.
 - While a step runs, the order of the shots and their settings are locked.
+
+## Trim a shot
+
+Click a filmed shot. Under the big picture, **The part that goes in the film** has two handles: drag them to choose where the shot starts and where it ends. Only the film is assembled again, and the video itself does not change, so **Use the whole shot** brings all of it back.
+
+When two shots continue one into the other, trimming the side where they meet makes the picture jump. A music clip has no trimming, because each shot follows its part of the song.
+
+## A photo or video of yours
+
+Click a shot, open **Who films** and click **Use a photo or video of mine**.
+
+- **A photo** (PNG, JPG or WEBP) becomes the first frame, and the shot is filmed from it.
+- **A video** (MP4 or MOV, up to 500 MB) is the shot, with its own sound. No model changes it. Up to 20 seconds go in, from the point you choose, and you can trim it afterwards.
+
+If the shape is different from the film, choose what stays in the picture. Then check **Everyone who appears in it agreed to be in the film.** and click **Use in this shot**. **Take it out** goes back to a shot made by the model. A music clip takes photos only.
+
+## Quality and film grain
+
+Both are in the film panel (click the total in the timeline).
+
+- **Quality of the videos**: **Good** films each shot once. **Best** films each shot three times and keeps the first video that passes the check. The other two stay as versions, in **Compare**. It takes about three times as long. Shots already filmed stay as they are, and paid shots are still filmed once.
+- **Film grain**, in **Cinema**, **Ad** and **Music clip**: a light, moving texture over the whole film, like on film stock. The file gets a few times larger.
 
 ## How the shots stay together
 
@@ -165,17 +192,19 @@ Each camera move in the **Camera** grid is a real clip made by Wan 2.2 5B from t
 
 By default your graphics card films every shot, for free. If you have an OpenRouter account connected in [Paid models](/guide/paid-models), a shot can be filmed by a paid model instead, such as Meta's Muse Video 2, Wan 3.0 or Veo.
 
-1. Click a shot, then **Filmed by**. Each model shows how long it films and its price for that shot. In the film panel, the same choice applies to every shot that is not filmed yet.
+1. Click a shot, open **Who films** and click **Filmed by**. Each model shows how long it films and its price for that shot. In the film panel, the same choice applies to every shot that is not filmed yet.
 2. Click **Film the shots**. FramesUI shows the price of each paid shot and the total, and asks for nothing until you click **Film and pay**.
-3. The video arrives in its shot when it is ready. You can close FramesUI: it comes when you open it again. **Stop waiting** frees the shot, but an accepted video is still charged and still goes to the History.
+3. The video arrives in its shot when it is ready. Keep FramesUI open while the shot says it is sending the request. Once it says **Already accepted**, you can close the app: the video comes when you open it again. **Stop waiting** frees the shot, but an accepted video is still charged and still goes to the History.
 
 **Cost of the film**, in the film panel, shows what the film has spent on paid models, what is on the way and what is still to film. Type an amount in **Spending limit (USD)** and no paid shot that would pass it is filmed, whoever asks for it. There is no limit until you set one, and FramesUI still asks for the price each time. Deleting a video from the History does not give the amount back. The limit covers this film on this computer only: it does not go into the backup, and videos you make in the Paid models page do not count.
 
 ::: warning What leaves your computer
 For a paid shot, its first frame and its text go to OpenRouter and to the company of the model. A model that takes no first frame, like Muse Video 2, also gets the sheets of the cast in the shot, the photo of the product and the picture of the place, as references. It can start a little different from the frame.
+
+If the shot starts from a photo of yours, or continues from a video of yours, that picture goes too.
 :::
 
-- Some models have a minimum length: a 3-second shot in Muse Video 2 comes with 4 seconds, and all of it is used.
+- Some models have a minimum length: a 3-second shot in Muse Video 2 comes with 4 seconds. The film uses all of it, except in a music clip, where the extra is cut so the lips stay with the song.
 - FramesUI never films a paid shot again on its own. If a check does not pass, you decide.
 - Paid videos come with sound. In a film whose other shots are silent, only those shots have it, unless you add a soundtrack or, in Cinema, choose **Fast** or **Detailed** in **Sound**.
 - In a music clip, the shots with someone singing are always filmed on your computer, so the lips follow your song.
@@ -204,7 +233,8 @@ Medium shots and close-ups with only this person also use the face in the photo,
 
 Choose a photo that fits the story: the actions in the script do not change with it. **Remove the photo** stops using it and keeps the text, so edit the profile if you want someone else.
 
-The photo stays on your computer, in the input folder of your [data folder](/guide/data), also after you remove it from the character, because another film or element may use it. It goes into a backup, like the rest of your films. A shot filmed by a [paid model](/guide/paid-models) sends its first frame, and for some models the character sheet, which show the person as drawn.
+The photo stays on your computer, in the input folder of your [data folder](/guide/data), also after you remove it from the character, because another film or element may use it. It goes into a backup, like the rest of your films. A shot filmed by a [paid model](/guide/paid-models) never sends this photo. It sends the first frame and, for some models, the character sheet, both showing the person as drawn, and a written description of the person, such as age and hair.
+
 ## A series
 
 A short drama can go on. On the desk, open the film panel (click the total in the timeline) and click **Next episode**, at any step of the film. The creation bar opens with *Episode 2, after "the title"*:
@@ -222,13 +252,13 @@ Click **Save to my elements** on a character or a place to keep it, with its she
 - Click one to start a Cinema film with it.
 - Or type **@** in the idea and pick it from the list: *@Mara goes back to the desert at night*.
 
-The element comes into the new film with the same name, description, profile and sheet, so the cast step does not draw it again. In a short drama it also keeps its **Voice** description. An element saved before this version has no voice: save it again from the film. Deleting an element keeps its picture in the History.
+The element comes into the new film with the same name, description, profile and sheet, so the cast step does not draw it again. A saved place is drawn again when you pick a **Look** for the film. In a short drama it also keeps its **Voice** description. An element saved before this version has no voice: save it again from the film. Deleting an element keeps its picture in the History.
 
 ## Checking the shots
 
-With a model that sees on your computer (Qwen3-VL), FramesUI checks every shot:
+With a model that sees on your computer (Qwen3-VL or Gemma 4 12B), FramesUI checks every shot:
 
-- **The first frame** against the sheets of the characters in it and the picture of the place. When a character clearly is not the same person (another face, hair or clothes), is missing, the frame is a collage, or the frame is clearly somewhere else than the place, the frame is made once more with another seed and checked again.
+- **The first frame** against the sheets of the characters in it and the picture of the place. When a character clearly is not the same person (another face, hair or clothes), is missing, the frame is a collage, or the frame is clearly somewhere else than the place, the frame is drawn again with another seed and checked again, up to four drawings in all. If none passes, the best one stays, with a warning.
 - **The last frame of the video** against the picture of the place. A video model can wander off during a move (a walk toward a door that ends inside a room the place does not have). When the video ends somewhere else, it is made once more with another seed, and both are kept: click **Compare** to choose. The next shot that continues from it starts on a new frame instead of that last frame, so the mistake does not carry on.
 - **The object that comes back**, such as a bus or a suitcase seen in several shots: FramesUI writes once how it looks and uses the same words in every picture that shows it. To change it, choose one of those shots and edit **The same in every shot**. Pictures already made with the old words are marked as outdated, and nothing is deleted.
 - **The product**, in an ad: the frame must show it once, and it must be the one in your photo.
@@ -240,14 +270,14 @@ If a check still does not pass, the shot shows **Check this shot** with the reas
 
 | Step | Model | Size |
 |---|---|---|
-| Script | the local [text model](/guide/your-card#text-models) | already on your computer |
+| Script | the local [text model](/guide/your-card#text-models) | one comes with FLUX.2 Klein 4B |
 | Cast and storyboard | FLUX.2 Klein 4B, the model of [Edit](/guide/edit) | downloaded once |
 | Shots in Cinema, Anime and Ad | Wan 2.2 5B, the model of the [Video](/guide/video) tab, at 720p | downloaded once |
 | Shots in Cinema and Ad, on a card with 16 GB and a computer with 32 GB of memory | FastPAN2, at 720p: faces, clothes and places stay the same for the whole shot | up to 38.6 GB, once |
 | Shots in Anime, on a card with 16 GB and a computer with 32 GB of memory | Wan 2.2 14B, enlarged with RelayVSR, about 3 minutes per 3-second shot on an RTX 5070 Ti. A blow is filmed in two halves, before and after the hit | up to 42.1 GB, once |
 | Finish of the drawings in Anime | Z-Image Turbo, a second pass over each frame | used only when it is already on your computer |
 | Shots in Short drama and Music clip | LTX-2.3, the model of [Sound](/guide/sound) | downloaded once |
-| Checking | Qwen3-VL, the model that sees | already on your computer |
+| Checking | Qwen3-VL, the model that sees, or Gemma 4 12B for the frames | not included: download it in **Settings → Performance → Text models**. Without one, the shots are not checked |
 
 FLUX.2 Klein, Wan 2.2 and Qwen3-VL are free to use commercially. LTX-2.3 is free for people and companies with under US$10 million in yearly revenue; above that, Lightricks asks for a license. Each shot is 2 to 5 seconds long, up to 8 in Short drama and Music clip.
 

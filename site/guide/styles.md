@@ -4,7 +4,7 @@ description: Use the styles in FramesUI and understand aspect ratio, resolution,
 
 # Styles and settings
 
-Styles get you a good picture without knowing the vocabulary. The rest is in **Fine settings**, in the text field of the home screen, and in the **Configuration** panel on the right once there is a result on screen. It has two levels: **Basic** and **Advanced**.
+Styles get you a good picture without knowing the vocabulary. The rest is in **Fine settings**: a button in the text field of the home screen, and the panel on the right once there is a result on screen. It has two levels: **Basic** and **Advanced**.
 
 ## Styles
 
@@ -20,7 +20,7 @@ Click a card under **Styles**: Editorial, Cinema, Product, Analog, Anime or Mono
 - **Steps**: how many times the model goes over the picture. More steps, more detail and more time. Models that come as a ready-made workflow, like Z-Image-Turbo, do not show it: they bring their own number.
 - **Count**: how many images at once, up to 4.
 - **Style**: the same styles as the cards.
-- **Translate prompt**: what you write in your language goes to the model in English, translated on your computer.
+- **Translate prompt**: shown when the app is not in English. In English, the same switch is **Translate to English**, in **Settings → General**. What you write in your language goes to the model in English, translated on your computer.
 - **Improve prompt**: a short prompt becomes a full description for the chosen model, written on your computer. Text between quotes stays as you wrote it. See [Write a good prompt](./prompts#let-framesui-write-the-details).
 - **Open in the workflow editor**: the result, or the model's ready-made workflow, as nodes in the **Workflow** tab.
 - **Input image**: the model starts from your picture instead of from scratch. **Strength** says how much it may change: low keeps the image, high changes almost everything.
@@ -45,5 +45,5 @@ A LoRA is a small file that teaches a model a style, a character or an object. Y
 
 - **For this model**: a LoRA only works with the model it was made for. FramesUI reads the file and lists first the ones that match. One made for another model is marked, because it usually changes nothing.
 - **Activation words**: some LoRAs need a word in the prompt. When the file says which, a button adds it.
-- Each model keeps its own LoRAs until you close the app, and **Use the ones from this result** brings back the ones that made a result.
+- Each model keeps its own LoRAs until you close the app, and **Use the settings from this result** brings back the ones that made a result.
 - [Compare models](./compare) and **References** do not use LoRAs. Models that work in two parts, such as Wan 2.2 14B, take them only in the [Workflow tab](./node-editor).

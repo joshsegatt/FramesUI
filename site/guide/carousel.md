@@ -9,7 +9,7 @@ A post with several slides for Instagram, from a topic to the files you upload. 
 
 ## How to do it
 
-1. Click **Carousel** in the sidebar.
+1. Click **More** in the sidebar, then **Carousel**.
 2. Optional: pick a **Template** (see [Templates](#templates)), in the gallery under the bar or in the **Template** chip. **Auto** lets the plan pick the typeface and the look from the topic.
 3. Write what the carousel is about, for example *5 tips to water plants in summer, for a garden shop*. Pick how many **Slides** with **−** and **+** (3 to 20, the most Instagram takes in one post) and the **Format**:
    - **4:5** (1080×1350), the feed format most posts use.

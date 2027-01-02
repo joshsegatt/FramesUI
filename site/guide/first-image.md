@@ -41,12 +41,12 @@ The first image after opening the app takes longer, because of **Load**. The nex
 
 ![A result with its text, model and actions](/media/en/result.jpg)
 
-Under the image you have the text, the model, the size, the steps, the seed, how long it took and **Saved** (click it to see the file in its folder). The **Configuration** panel on the right is for the next image, not the one on screen: **Use the ones from this result** brings this image's settings back to it. From there:
+Under the image you have the text, the model, the size, the steps, the seed, how long it took and **Saved** (click it to see the file in its folder). The **Fine settings** panel on the right is for the next image, not the one on screen: **Use the settings from this result** brings this image's settings back to it. From there:
 
 - **Variation** makes another one with everything the same and a new seed.
 - **Edit** changes a part of it. See [Edit](./edit).
 - **Upscale** makes it larger. See [Upscale](./upscale).
-- **Favorite** keeps it in **Favorites**.
+- **Favorite** marks it with a star. Find it again with the **Favorites** filter in the **History**.
 - The **⋯** button has the rest: **Remove background**, **Use settings**, **Open in Workflow**, **Copy image**, **Copy link**, **Show in folder** and **Delete**.
 
 ## Asking for several
