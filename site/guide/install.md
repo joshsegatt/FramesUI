@@ -31,7 +31,7 @@ The installer is not digitally signed yet, so Windows may show this screen. Clic
 
 Linux support is new (beta). Two packages come with each version:
 
-- **AppImage**: download `FramesUI-<version>-x86_64.AppImage`, make it executable (`chmod +x FramesUI-*.AppImage`) and open it. It updates itself, like on Windows.
+- **AppImage**: download `FramesUI-<version>-x86_64.AppImage`, make it executable (`chmod +x FramesUI-*.AppImage`) and open it. It tells you when a new version is out, like on Windows, and updates when you click **Update**.
 - **.deb** (Ubuntu, Debian, Mint, Pop!_OS): download it and install with `sudo apt install ./FramesUI-*.deb`. FramesUI appears in the app menu, and the `framesui` command is ready in the terminal. Updates come from the next `.deb`.
 
 What the card needs on Linux:

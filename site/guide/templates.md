@@ -25,7 +25,7 @@ If files are missing, **Download all** gets them in one go.
 
 ## Why some open in nodes
 
-Workflows that make audio, 3D or text, and most of those that make a new video from yours, do not have a simple mode yet. [Copying a movement](./video#copy-the-movement-of-a-video) does. They open in the node editor, and the card says why.
+Workflows that make audio, 3D or text, and most of those that make a new video from yours, do not have a simple mode yet. They open in the node editor, and the card says why. Three do have one: [copying a movement](./video#copy-the-movement-of-a-video), [putting another person in a video](./video#put-another-person-in-a-video) and [changing the place of a video](./video#change-the-place-of-a-video).
 
 Workflows that transform a whole video do have one: smoother motion (Frame Interpolation), depth map and pose detection. Choose an MP4 or MOV file, up to 500 MB. The engine opens every frame in your PC's memory, so FramesUI tells you when a video is too long for it.
 

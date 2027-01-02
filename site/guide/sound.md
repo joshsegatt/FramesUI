@@ -4,7 +4,7 @@ description: Make a person in a photo speak or sing an audio, and create songs w
 
 # Sound
 
-Two tools in one page, **Sound** in the sidebar:
+Two tools in one page: click **More** in the sidebar, then **Sound**:
 
 - **Talking photo**: a photo and an audio become a video where the person speaks or sings it, with the lips following.
 - **Music**: a song from a style and lyrics, or an instrumental.
@@ -17,7 +17,7 @@ Both run on your computer. Each one asks to download its model the first time, w
 2. Choose the audio: an MP3, WAV, FLAC, OGG or M4A file, or a song you made in **Music**.
 3. A long audio opens with a slider: pick where the part **Starts at** and its **Length**, up to 10 seconds, and click **Hear this part** to check.
 4. If you want, describe the scene and the mood, in any language.
-5. Pick the format and the quality. **Draft** is smaller and faster, good to check the performance before the **Full** one.
+5. Pick the format and the quality. **Draft** is smaller and faster, good to check the performance before the **Standard** one.
 
 The video keeps the audio you chose, untouched. It goes to the History and to your results folder like any other video.
 

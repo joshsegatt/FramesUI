@@ -34,7 +34,7 @@ The scenes that open the app were made this way, and you can do the same:
 
 <Clip src="/media/deserto.mp4" poster="/media/deserto.jpg" label="Five seconds, 1280 × 704. About three minutes on an RX 9070." />
 
-In the app, **Recreate** on the opening screen puts these descriptions in the field for you.
+In the app, with the field empty, **Use this idea** puts the description of the scene on screen in the field for you.
 
 ## Make a video longer
 
@@ -62,15 +62,43 @@ The person in a photo does what the person in a video does.
 
 It copies the first 81 frames: about 3 seconds of most videos, and half that in one recorded at 60 frames per second. The result keeps the sound and the direction of the video, upright or sideways, at 480 × 832. It works best with one person, no cuts, and the whole body in the video and in the photo. Leave space above the head: a raised hand can be cut off at the top. On an RTX 5070 Ti, a copy takes a little over 3 minutes. Use photos and videos of people who agreed to it.
 
+## Put another person in a video
+
+The person in a photo takes the place of the person in your video. The movement, the place and the sound stay.
+
+1. Open **Templates**, search for **SCAIL-2 Int8** and click **Use**. The first time, click **Download all** (about 36 GB).
+2. In **Who takes the place**, choose the photo. In **Video to change**, choose an MP4 or MOV file.
+3. Describe who is in the photo, where they are and what they do in the video, then click **Generate video**.
+
+It uses the first 157 frames: 5 to 6 seconds of most videos. It works best with one person in front and no cuts. A full body video needs a full body photo, and a close-up needs a close-up photo. With several people in the video, only the largest one changes.
+
+## Change the place of a video
+
+The person stays, with the same clothes, movement and sound, and what is around them comes from your text.
+
+1. Open **Templates**, search for **Change the place of a video** and click **Use**. The first time, click **Download all** (about 45 GB).
+2. In **Video to change**, choose an MP4 or MOV file.
+3. In **The new place**, write only the place, such as *a snowy pine forest at dusk, snow on the ground*. Then click **Generate video**.
+
+It uses the first 73 frames: about 3 seconds of most videos. On an RTX 5070 Ti it takes about 5 minutes. The light on the person stays too, so a place at the same time of day fits best.
+
+::: warning Only with their permission
+Use photos and videos of adults who agreed to it. Before either change, a model on your computer looks at the photo, the video and the text. FramesUI refuses when someone may be under 18, and when the scene is nude or sexual.
+:::
+
+## Compare with your video
+
+A video made from another one, by copying a movement or by changing the person or the place, has **Compare** under it: your video and the new one play side by side, in step.
+
 ## Continue from the last frame
 
 A video can start where another one ended:
 
 1. Under the video, open **More actions** (the three dots) and click **Save last frame**. It becomes an image in **History**, in the size of the video.
-2. On that image, open **More actions** and click **Use as first frame**. The **Video** tab opens with it in place.
+2. On that image, click **Animate**. The **Video** tab opens with it in place.
 3. Describe what happens next and click **Generate video**.
 
-**Use as first frame** works on any image in **History**.
+**Animate** works on any image in **History**.
 
 ## Make a GIF
 

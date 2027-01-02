@@ -14,7 +14,7 @@ The installer is not signed yet. Click **More info**, then **Run anyway**. Only 
 
 ### Not enough space to install
 
-The first installation needs about 25 GB free. Free up space or connect another drive: FramesUI uses the one with the most room.
+The first installation needs about 25 GB free. Free up space on the drive in the message and click **Try again**. To install on another drive, close FramesUI, set the Windows environment variable `FRAMES_HOME` to a folder there, such as `E:\Frames`, and open it again.
 
 ### Your graphics card is not supported
 
@@ -68,7 +68,7 @@ The result of the edit came out the same. Say it another way, or paint the place
 
 ### My text was not translated
 
-Translation needs a text model that comes with **Z-Image-Turbo** or **Krea-2**. Download one of them, and check in **Settings → General** if **Translate to English** is on.
+Translation needs a text model. **Z-Image-Turbo**, **FLUX.2 Klein 4B** and **Krea-2** bring one. With none of them, click **Download the translator** next to the text field (4.9 GB); the button shows when the app is not in English. Then check in **Settings → General** if **Translate to English** is on.
 
 ### The workflow has a node the engine does not know
 
